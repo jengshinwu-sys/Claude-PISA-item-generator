@@ -33,6 +33,18 @@
 
 **重出與匯出**　每題可帶著修改建議重出；可匯出 Word 與 PDF（列印另存）。
 
+## 兩種使用方式
+
+同一個 `index.html` 會依執行環境自動切換：
+
+| 開啟位置 | 用什麼算 | 需要金鑰嗎 |
+|---|---|---|
+| 發布為 Claude artifact | 瀏覽者自己的 Claude 額度 | 不需要 |
+| Netlify／GitHub Pages／本機開檔 | 瀏覽者自己的 Anthropic API 金鑰 | 需要 |
+
+在 Claude 裡執行時使用 `sample` 與 `downloads` 兩個能力，不需金鑰也不需後端；
+在自架網站則走 API 金鑰，金鑰只存在該瀏覽器。
+
 ## 使用
 
 ### 直接部署到 Netlify

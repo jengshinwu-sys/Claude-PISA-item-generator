@@ -4,6 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>PISA 命題工作台</title>
+<meta name="claude:search" content="依臺灣 108 課綱生成 PISA 形式數學素養題組的工具，每組四題對應形成、運用、詮釋、評估四個數學歷程。左側是流程步驟，中間依序選定產生模式、年級與學習內容條目、情境卡，然後生成題目並自動檢核超綱欠綱、數值、情境重複與跨域洩題。也叫數學素養命題工具或出題工作台。">
 <style>
   :root{
     --paper:#F5F6F8; --panel:#FFFFFF; --ink:#1B2130; --ink-soft:#5A6376;
@@ -475,29 +476,38 @@ function previewAvailable(){
   const h = location.hostname || "";
   return /(^|\.)claude\.ai$|(^|\.)claudeusercontent\.com$|(^|\.)anthropic\.com$/.test(h);
 }
-function isPreview(){ return document.getElementById("conn").value==="preview"; }
-function tokenBudget(){ return isPreview() ? 900 : 4000; }
+/* ============================================================
+   執行環境：在 Claude 裡用 sample 能力（免金鑰，走你的 Claude 額度）；
+   在自架網站則用使用者自己的 API 金鑰。同一個檔案兩邊都能跑。
+   ============================================================ */
+const CAP = {sample:null, downloads:null, ready:false};
+async function initCapabilities(){
+  if(!(window.claude && typeof window.claude.use==="function")) { CAP.ready=true; applyEnvUI(); return; }
+  try{ CAP.sample = await window.claude.use("sample"); }catch(e){}
+  try{ CAP.downloads = await window.claude.use("downloads"); }catch(e){}
+  CAP.ready=true; applyEnvUI();
+}
+function isSampleMode(){ return !!CAP.sample; }
+function tokenBudget(){ return 4000; }
 function stemLimit(){
-  return isPreview()
-    ? "【輸出長度限制，務必遵守】題幹 100 字內；參考答案 1 句；評分規準 1 句；misconceptions 只列 1 條、每條 25 字內。整份 JSON 不得超過 380 字。"
-    : "題幹以情境完整、數據清楚為準（可到 250 字），各欄位寫具體，評分規準分級敘述。";
+  return "題幹以情境完整、數據清楚為準（可到 250 字），各欄位寫具體，評分規準分級敘述。";
 }
 
 async function callModel(system, user, maxTokens){
-  const conn = document.getElementById("conn").value;
-
-  // Claude 預覽：使用 Claude 環境的內建額度，免金鑰；只在此環境有效
-  if(conn === "preview"){
-    const r = await fetch("https://api.anthropic.com/v1/messages",{
-      method:"POST", headers:{"Content-Type":"application/json"},
-      body:JSON.stringify({model:"claude-sonnet-4-6", max_tokens:1000, system,
-        messages:[{role:"user",content:user}]})
-    });
-    if(!r.ok) throw new Error("預覽模式回應 "+r.status+"（預覽只在 Claude 環境可用；部署到自己的網站請改用自己的金鑰）");
-    const d = await r.json();
-    return (d.content||[]).map(b=>b.text||"").join("\n").trim();
+  // 在 Claude 裡：用 sample 能力，走瀏覽者自己的 Claude 額度，不需金鑰
+  if(CAP.sample){
+    try{
+      const r = await CAP.sample(`${system}\n\n${user}`, {modelTier:"default"});
+      return String((r&&r.text)||"").trim();
+    }catch(e){
+      const code=e&&e.code;
+      if(code==="not_granted") throw new Error("你尚未允許這個頁面向 Claude 提問；請重新整理後在提示中允許。");
+      if(code==="rate_limited") throw new Error("短時間內請求過多，請稍候再試。");
+      if(e&&e.text) return String(e.text).trim();   // 部分輸出仍可嘗試解析
+      throw new Error("向 Claude 提問失敗："+((e&&e.message)||e));
+    }
   }
-
+  // 自架網站：用使用者自己的 API 金鑰直接呼叫
   const provider = document.getElementById("provider").value;
   const key = aiKey();
   if(!key) throw new Error("尚未設定 API 金鑰，請按右上角「AI 設定」填入");
@@ -672,7 +682,7 @@ ${it?`數學落在 ${it.c}：${it.t}`:""}
 A. 只陳述事實與規則，${"不得出現任何問句"}、不得有「請問」「試求」等提問語、不得寫資料來源。
 B. 只放「至少兩題都會用到」的關鍵數據與規則；只有單獨一題會用到的數字不要放進來。
 C. 不要把評估題要批判的那個主張或方案寫進情境（那要留在第四題）。
-D. ${isPreview()?"2–3 句，100 字內":"2–4 句，180 字內"}，數字具體可算，繁體中文台灣用語。
+D. 2–4 句，180 字內，數字具體可算，繁體中文台灣用語。
 只回傳 JSON：{"title":"8字內的情境標題","scenario":"情境描述本文"}`;
   const out=await callModel(PISA_SYSTEM,user,tokenBudget());
   const j=extractJSON(out);
@@ -1478,11 +1488,11 @@ p.stem{margin:10px 0}
 hr{border:none;border-top:1px dashed #bbb;margin:16px 0}
 ul{margin:4px 0 10px 20px}`;
 
-function exportWord(){
+async function exportWord(){
   const html=`<html xmlns:w="urn:schemas-microsoft-com:office:word"><head><meta charset="utf-8">
     <title>PISA 題組</title><style>${PRINT_CSS}</style></head><body>${exportHTMLBody()}</body></html>`;
   const blob=new Blob(["\ufeff"+html],{type:"application/msword"});
-  downloadBlob(blob, fileStem()+".doc");
+  await downloadBlob(blob, fileStem()+".doc");
 }
 function printableHTML(){
   return `<!DOCTYPE html><html lang="zh-Hant"><head><meta charset="utf-8">
@@ -1498,17 +1508,18 @@ ${exportHTMLBody()}
 
 /* 下載可列印檔：開啟後會自動跳出列印對話框，選「另存為 PDF」即可。
    任何環境都可用，不受沙箱或彈出視窗阻擋影響。 */
-function exportPrintable(){
+async function exportPrintable(){
   const blob=new Blob([printableHTML()],{type:"text/html;charset=utf-8"});
-  downloadBlob(blob, fileStem()+"_print.html");
+  const okSave=await downloadBlob(blob, fileStem()+"_print.html");
   const el=document.getElementById("pdfHint");
-  if(el) el.innerHTML='已下載列印用檔案，開啟後會自動跳出列印視窗，目的地選「另存為 PDF」。';
+  if(el&&okSave) el.innerHTML='已儲存列印用檔案，開啟後會自動跳出列印視窗，目的地選「另存為 PDF」。';
 }
 
 function exportPDF(){
+  // 沙箱內 window.print 被拒，直接給可列印的檔案
+  if(CAP.downloads){ exportPrintable(); return; }
   const hint=document.getElementById("pdfHint");
   const old=document.getElementById("printFrame"); if(old) old.remove();
-  let fired=false;
   try{
     const f=document.createElement("iframe");
     f.id="printFrame";
@@ -1518,7 +1529,7 @@ function exportPDF(){
       <body>${exportHTMLBody()}</body></html>`;
     document.body.appendChild(f);
     f.onload=()=>{ setTimeout(()=>{
-      try{ f.contentWindow.focus(); f.contentWindow.print(); fired=true; }catch(e){}
+      try{ f.contentWindow.focus(); f.contentWindow.print(); }catch(e){}
     },250); };
   }catch(e){}
   if(hint) hint.innerHTML='若沒有跳出列印視窗（部分環境會擋住），請點 '+
@@ -1536,11 +1547,17 @@ function fileStem(){
   return `PISA_${safe||"item"}_${new Date().toISOString().slice(0,10)}`;
 }
 
-function downloadBlob(blob,name){
+async function downloadBlob(blob,name){
+  // artifact 的沙箱禁止網頁自行觸發下載，改用 downloads 能力
+  if(CAP.downloads){
+    try{ await CAP.downloads.save({filename:name, data:blob}); return true; }
+    catch(e){ setErr("resErr","未能儲存檔案："+((e&&e.message)||e)); return false; }
+  }
   const a=document.createElement("a");
   a.href=URL.createObjectURL(blob); a.download=name;
   document.body.appendChild(a); a.click();
   setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},500);
+  return true;
 }
 
 /* ============================================================
@@ -1607,7 +1624,7 @@ async function onGenCards(){
   state.topic=tEl?tEl.value.trim():state.topic;
   if(gm!=="topic"&&!state.code){ setErr("setupErr","請依序選擇年級、知識領域與學習內容條目"); return; }
   if(gm!=="code"&&!state.topic){ setErr("setupErr","請填入主題"); return; }
-  if(!isPreview() && !aiGet(AI_K.key)){ setErr("setupErr","尚未設定 API 金鑰，請按右上角「AI 設定」填入，或把「生成方式」切回 Claude 預覽。"); return; }
+  if(!isSampleMode() && !aiGet(AI_K.key)){ setErr("setupErr","尚未設定 API 金鑰，請按右上角「AI 設定」填入後再試。"); return; }
   go("cards");
   try{
     state.cards=await genCards();
@@ -1745,22 +1762,32 @@ function esc(s){ return String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;",
    連線 UI
    ============================================================ */
 function updateConnUI(){
-  const preview=isPreview();
-  const btn=document.getElementById("btnAiSettings");
-  btn.disabled=preview;
-  btn.title=preview?"Claude 預覽使用內建額度，不需要 API 金鑰":"設定你自己的 API 金鑰";
+  const hint=document.getElementById("connHint");
+  if(!CAP.ready){ hint.innerHTML=`<span class="muted">正在確認執行環境…</span>`; return; }
+  if(isSampleMode()){
+    hint.innerHTML=`<b>使用你的 Claude 額度</b>：在 Claude 裡執行，不需要 API 金鑰；首次生成時會詢問是否允許這個頁面向 Claude 提問。`;
+    return;
+  }
   const hasKey=!!aiGet(AI_K.key);
   const prov=document.getElementById("provider").value;
-  const hint=document.getElementById("connHint");
-  if(preview){
-    hint.innerHTML=`<b>Claude 預覽</b>：使用 Claude 內建額度，免金鑰——但<b>只在此 Claude 環境有效</b>，部署到自己的網站不會通；此模式固定走 Claude，題目長度會被壓短。`;
-  }else if(!previewAvailable() && !hasKey){
-    hint.innerHTML=`<b>請先按右側「AI 設定」填入你自己的 API 金鑰</b>，才能開始生成。（此網站為自架版本，Claude 預覽額度僅在 Claude 環境可用，故無法選用。）`;
-  }else if(hasKey){
-    hint.innerHTML=`已設定 <b>${PROVIDER_META[prov]?PROVIDER_META[prov].label:prov}</b> 的 API 金鑰，金鑰只留在這台瀏覽器；可按「AI 設定」更換或清除。`;
+  hint.innerHTML = hasKey
+    ? `已設定 <b>${PROVIDER_META[prov]?PROVIDER_META[prov].label:prov}</b> 的 API 金鑰，金鑰只留在這台瀏覽器；可按「AI 設定」更換或清除。`
+    : `<b>請先按右側「AI 設定」填入你自己的 API 金鑰</b>，才能開始生成；用量由你的帳號計費。`;
+}
+
+/* 依執行環境調整介面：Claude 內免金鑰，自架網站需金鑰 */
+function applyEnvUI(){
+  const connFld=document.getElementById("conn").closest(".field");
+  const aiBtn=document.getElementById("btnAiSettings");
+  const aiFld=aiBtn?aiBtn.closest(".field"):null;
+  if(connFld) connFld.style.display="none";      // 兩種環境都只有一種生成方式
+  if(isSampleMode()){
+    if(aiFld) aiFld.style.display="none";        // 免金鑰，不需要 AI 設定
   }else{
-    hint.innerHTML=`<b>請先按右側「AI 設定」填入你自己的 API 金鑰</b>，才能開始生成；用量由你的帳號計費。`;
+    if(aiFld) aiFld.style.display="";
+    promptKeyIfMissing();
   }
+  updateConnUI(); updateKeyDot();
 }
 
 ["provider","conn"].forEach(id=>document.getElementById(id).addEventListener("change",
@@ -1836,7 +1863,7 @@ function updateKeyHint(){
 }
 function updateKeyDot(){
   const dot=document.getElementById("keyDot");
-  const lit = aiGet(AI_K.key) && !isPreview();
+  const lit = aiGet(AI_K.key) && !isSampleMode();
   dot.className="keydot"+(lit?" on":"");
   document.getElementById("btnAiSettings").title =
     aiGet(AI_K.key)?`已設定 ${PROVIDER_META[aiProvider()].label} 金鑰`:"尚未設定 API 金鑰";
@@ -1847,7 +1874,7 @@ function setAiStatus(msg,cls){
 }
 
 function openAiModal(){
-  if(isPreview()) return;          // 預覽模式不需金鑰，按鈕為停用狀態
+  if(isSampleMode()) return;       // 免金鑰模式不需要這個對話框
   const prov=aiGet(AI_K.prov)||aiProvider()||"anthropic";
   document.querySelectorAll('input[name="aiprov"]').forEach(r=>r.checked=(r.value===prov));
   document.getElementById("apikey").value=aiGet(AI_K.key)||"";
@@ -1937,20 +1964,10 @@ document.getElementById("provider").addEventListener("change",()=>{
   fillModels(document.getElementById("provider").value); updateKeyDot();
 });
 
-/* 啟動：依執行環境決定可用的生成方式 */
-(function initEnv(){
-  if(previewAvailable()) return;
-  const sel=document.getElementById("conn");
-  const opt=sel.querySelector('option[value="preview"]');
-  if(opt){ opt.disabled=true; opt.textContent="Claude 預覽（僅限 Claude 環境）"; }
-  sel.value="byok";
-  const fld=sel.closest(".field");       // 只剩一個可用選項，整欄隱藏
-  if(fld) fld.style.display="none";
-})();
 
 /* 啟動：沒有金鑰就直接開啟設定，讓使用前一定先輸入 */
 function promptKeyIfMissing(){
-  if(isPreview()) return;
+  if(isSampleMode()) return;
   if(aiGet(AI_K.key)) return;
   openAiModal();
   setAiStatus("請先填入 Anthropic API 金鑰才能開始使用。");
@@ -1968,7 +1985,7 @@ function promptKeyIfMissing(){
 })();
 
 render();
-promptKeyIfMissing();
+initCapabilities();
 </script>
 </body>
 </html>
