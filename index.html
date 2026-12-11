@@ -1,0 +1,1974 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PISA 命題工作台</title>
+<style>
+  :root{
+    --paper:#F5F6F8; --panel:#FFFFFF; --ink:#1B2130; --ink-soft:#5A6376;
+    --line:#E3E6EC; --line-strong:#CDD3DD;
+    --teal:#127A6B; --teal-deep:#0E6355; --teal-wash:#E7F2EF;
+    --amber:#B87514; --red:#B4432E; --idle:#AEB6C4;
+    --shadow:0 1px 2px rgba(27,33,48,.05), 0 8px 24px rgba(27,33,48,.06);
+    --mono:"SFMono-Regular",Menlo,Consolas,"Noto Sans TC",monospace;
+    --sans:-apple-system,BlinkMacSystemFont,"Segoe UI","Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%}
+  body{font-family:var(--sans);background:var(--paper);color:var(--ink);
+    font-size:15px;line-height:1.6;-webkit-font-smoothing:antialiased}
+  button{font-family:inherit;cursor:pointer}
+  input,select{font-family:inherit;font-size:14px}
+
+  /* ---- layout shell ---- */
+  .app{display:grid;grid-template-rows:auto 1fr;height:100%}
+  .topbar{background:var(--panel);border-bottom:1px solid var(--line);
+    padding:12px 20px;display:flex;flex-wrap:wrap;gap:14px 22px;align-items:flex-end}
+  .body{display:grid;grid-template-columns:230px 1fr;min-height:0}
+  .rail{background:var(--panel);border-right:1px solid var(--line);padding:22px 0}
+  .main{overflow:auto;padding:26px 30px 60px}
+
+  /* ---- topbar controls ---- */
+  .brand{display:flex;flex-direction:column;gap:1px;margin-right:6px}
+  .brand b{font-size:15px;letter-spacing:.02em}
+  .brand span{font-size:11.5px;color:var(--ink-soft)}
+  .field{display:flex;flex-direction:column;gap:5px}
+  .field label{font-size:11.5px;color:var(--ink-soft);font-weight:600}
+  .field select,.field input{padding:7px 10px;border:1px solid var(--line-strong);
+    border-radius:7px;background:#fff;color:var(--ink);min-width:120px}
+  .field select:focus,.field input:focus{outline:2px solid var(--teal-wash);border-color:var(--teal)}
+  .key-wrap{position:relative;display:flex;align-items:center}
+  .key-wrap input{padding-right:52px;min-width:190px}
+  .key-wrap button{position:absolute;right:5px;border:none;background:transparent;
+    color:var(--ink-soft);font-size:12px;padding:4px 6px;border-radius:5px}
+  .key-wrap button:hover{background:var(--paper)}
+  .conn-hint{flex-basis:100%;font-size:12px;color:var(--ink-soft);margin-top:-4px}
+  .conn-hint b{color:var(--teal-deep)}
+
+  /* ---- rail / stepper ---- */
+  .rail h3{font-size:12px;color:var(--ink-soft);font-weight:700;margin:0 0 14px 24px}
+  .step{display:flex;gap:12px;padding:9px 24px;position:relative;color:var(--ink-soft)}
+  .step .dot{width:24px;height:24px;border-radius:50%;flex:0 0 24px;display:grid;
+    place-items:center;font-size:12px;font-weight:700;background:var(--paper);
+    border:1.5px solid var(--line-strong);color:var(--idle);z-index:1}
+  .step .lbl{padding-top:2px}
+  .step .lbl b{display:block;font-size:13.5px;color:inherit;font-weight:600}
+  .step .lbl em{font-style:normal;font-size:11.5px;color:var(--idle)}
+  .step:not(:last-child)::after{content:"";position:absolute;left:35px;top:33px;
+    bottom:-9px;width:1.5px;background:var(--line-strong)}
+  .step.done{color:var(--ink)}
+  .step.done .dot{background:var(--teal);border-color:var(--teal);color:#fff}
+  .step.done::after{background:var(--teal)}
+  .step.active{color:var(--ink)}
+  .step.active .dot{background:#fff;border-color:var(--teal);color:var(--teal);
+    box-shadow:0 0 0 4px var(--teal-wash)}
+  .step.active .lbl em{color:var(--teal-deep)}
+
+  /* ---- main content ---- */
+  .panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;
+    box-shadow:var(--shadow);padding:24px 26px;max-width:820px;margin-bottom:20px}
+  .panel h2{margin:0 0 4px;font-size:18px}
+  .panel .sub{color:var(--ink-soft);font-size:13.5px;margin:0 0 18px}
+  .row{display:flex;flex-wrap:wrap;gap:16px;margin-bottom:16px}
+  .row .field{flex:1;min-width:170px}
+  .row .field input,.row .field select{min-width:0;width:100%}
+  .hintline{font-size:12.5px;color:var(--ink-soft);margin:-6px 0 16px}
+
+  .detail{background:var(--teal-wash);border:1px solid #C8E0DA;border-radius:9px;
+    padding:13px 15px;margin:-4px 0 18px}
+  .dhead{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:7px}
+  .dcode{font-family:var(--mono);font-weight:700;color:var(--teal-deep);font-size:13.5px}
+  .dtag{font-size:12px;color:var(--teal-deep);background:#fff;padding:1px 9px;border-radius:20px}
+  .dperf{font-size:12px;color:var(--ink-soft)}
+  .dtext{font-size:13.5px;line-height:1.65;color:var(--ink)}
+
+  .btn{border:none;border-radius:8px;padding:10px 20px;font-size:14px;font-weight:600}
+  .btn.primary{background:var(--teal);color:#fff}
+  .btn.primary:hover{background:var(--teal-deep)}
+  .btn.primary:disabled{background:var(--idle);cursor:not-allowed}
+  .btn.ghost{background:transparent;color:var(--teal-deep);border:1px solid var(--line-strong)}
+  .btn.ghost:hover{background:var(--teal-wash)}
+  .btn-row{display:flex;gap:12px;align-items:center;margin-top:6px}
+
+  /* context cards */
+  .cards{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  .card{border:1px solid var(--line-strong);border-radius:10px;padding:16px 18px;
+    cursor:pointer;transition:border-color .12s, box-shadow .12s;background:#fff}
+  .card:hover{border-color:var(--teal);box-shadow:var(--shadow)}
+  .card.sel{border-color:var(--teal);box-shadow:0 0 0 3px var(--teal-wash)}
+  .card .ctx{font-size:12px;font-weight:700;color:var(--teal-deep);
+    background:var(--teal-wash);display:inline-block;padding:2px 9px;border-radius:20px}
+  .card .setting{font-weight:600;margin:10px 0 6px;font-size:15px}
+  .card .core{font-size:13px;color:var(--ink-soft)}
+  .card .core b{color:var(--ink)}
+
+  /* questions output */
+  .qset{white-space:normal}
+  .q{border:1px solid var(--line);border-radius:10px;padding:16px 18px;margin-bottom:14px}
+  .q .qhead{display:flex;align-items:center;gap:10px;margin-bottom:8px}
+  .q .qnum{font-weight:700}
+  .q .proc{font-size:12px;font-weight:700;padding:2px 9px;border-radius:20px;
+    background:var(--paper);color:var(--ink-soft)}
+  .q .proc.form{background:#EAF1FB;color:#2C5AA0}
+  .q .proc.emp{background:#EAF4EF;color:#1F7A54}
+  .q .proc.intp{background:#FBF1E4;color:#9A6412}
+  .q .proc.eval{background:#F7E9E6;color:#A23F2C}
+  .q .code{margin-left:auto;font-family:var(--mono);font-size:12px;color:var(--ink-soft);
+    border:1px solid var(--line-strong);padding:1px 8px;border-radius:6px}
+  .q .stem{margin:2px 0 10px}
+  .q .meta{font-size:13px;background:var(--paper);border-radius:7px;padding:9px 12px}
+  .q .meta div{margin:2px 0}
+  .q .meta b{color:var(--teal-deep)}
+
+  /* validator */
+  .vreport{margin-top:6px}
+  .vrow{display:flex;gap:10px;align-items:flex-start;padding:7px 0;
+    border-bottom:1px dashed var(--line);font-size:13.5px}
+  .tag{flex:0 0 auto;font-size:11px;font-weight:700;padding:2px 8px;border-radius:5px;margin-top:2px}
+  .tag.PASS{background:var(--teal-wash);color:var(--teal-deep)}
+  .tag.WARN{background:#FBF1E4;color:var(--amber)}
+  .tag.FAIL{background:#F7E9E6;color:var(--red)}
+  .vsum{font-weight:600;margin:4px 0 12px}
+
+  .status{display:flex;align-items:center;gap:10px;color:var(--ink-soft);font-size:14px;padding:8px 0}
+  .spinner{width:16px;height:16px;border:2px solid var(--line-strong);
+    border-top-color:var(--teal);border-radius:50%;animation:spin .7s linear infinite}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  .err{background:#FCF0ED;border:1px solid #E9C6BD;color:var(--red);
+    padding:12px 14px;border-radius:9px;font-size:13.5px;margin-top:12px}
+  .muted{color:var(--ink-soft)}
+  code.inl{font-family:var(--mono);background:var(--paper);padding:1px 5px;border-radius:4px;font-size:12.5px}
+
+
+  .derr{margin-top:9px;padding-top:9px;border-top:1px dashed #B7D5CD;font-size:12.5px;color:var(--ink)}
+  .derr b{color:var(--amber);margin-right:6px}
+  .misc{margin-top:8px;font-size:12.5px;color:var(--amber)}
+  .codes{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:9px;font-size:12.5px}
+  .cmain{background:var(--teal-wash);color:var(--teal-deep);padding:2px 10px;border-radius:6px;font-weight:600}
+  .csub{background:var(--paper);color:var(--ink-soft);padding:2px 10px;border-radius:6px;border:1px solid var(--line)}
+  .misbox{margin-top:10px;background:#FBF6EC;border:1px solid #EBDCC2;border-radius:8px;padding:10px 13px;font-size:13px}
+  .misbox b{color:var(--amber)}
+  .misbox ul{margin:6px 0 0 18px;padding:0}
+  .misbox li{margin:3px 0}
+  .mini{margin-left:auto;border:1px solid var(--line-strong);background:#fff;color:var(--ink-soft);
+    font-size:12px;padding:3px 11px;border-radius:6px}
+  .mini:hover{border-color:var(--teal);color:var(--teal-deep);background:var(--teal-wash)}
+  .regen{background:var(--paper);border:1px solid var(--line-strong);border-radius:10px;padding:15px 17px;margin-top:14px}
+  .rhead{font-weight:700;margin-bottom:9px}
+  .rlab{display:block;font-size:12.5px;color:var(--ink-soft);font-weight:600;margin-bottom:6px}
+  .regen textarea{width:100%;border:1px solid var(--line-strong);border-radius:8px;padding:9px 11px;
+    font-family:inherit;font-size:13.5px;line-height:1.6;resize:vertical;background:#fff;color:var(--ink)}
+  .regen textarea:focus{outline:2px solid var(--teal-wash);border-color:var(--teal)}
+  .rhint{font-size:12px;color:var(--ink-soft);margin:6px 0 10px}
+
+  .core{font-size:13px;color:var(--ink-soft)}
+  .klabel{display:inline-block;background:#EAF1FB;color:#2C5AA0;font-weight:700;
+    padding:1px 8px;border-radius:5px;margin-right:6px;font-size:12px}
+  .kcore{color:#2C5AA0;font-weight:600}
+  .mlabel{display:inline-block;background:#FBF1E4;color:var(--amber);font-weight:700;
+    padding:1px 8px;border-radius:5px;margin-right:6px;font-size:12px}
+  .mtext{color:var(--amber)}
+  .card .setting{color:var(--ink)}
+  .kcline{display:flex;gap:9px;align-items:baseline;margin:-2px 0 10px;font-size:12.5px}
+  .kctag{background:#E8EEF6;color:#3A4A63;font-weight:700;padding:1px 9px;border-radius:5px;flex:0 0 auto}
+  .kctext{color:var(--ink-soft);font-family:var(--mono);line-height:1.6}
+  .kctext b{color:var(--ink);font-weight:600}
+  .kctext i{font-style:normal;color:var(--idle)}
+  .kctext b.kcbad{color:var(--red)}
+  .lvline{display:flex;gap:9px;align-items:baseline;margin:-3px 0 10px;font-size:12.5px}
+  .lvtag{background:#EFEAF8;color:#5B44A8;font-weight:700;padding:1px 9px;border-radius:5px;flex:0 0 auto}
+  .lvdesc{color:var(--ink-soft);line-height:1.5}
+  .mini.up{border-color:#C9BEE6;color:#5B44A8}
+  .mini.up:hover{background:#EFEAF8;border-color:#5B44A8;color:#4A3690}
+  .mini:disabled{opacity:.45;cursor:not-allowed}
+  .regen.up{border-color:#C9BEE6;background:#F7F4FD}
+  .lvbox{background:#fff;border:1px solid #DDD5F0;border-radius:8px;padding:10px 13px;
+    font-size:13px;margin-bottom:11px;line-height:1.6}
+  .lvbox b{color:#5B44A8}
+  .mini.down{border-color:#BCD3E8;color:#2C5AA0}
+  .mini.down:hover{background:#EAF1FB;border-color:#2C5AA0;color:#1F4478}
+  .regen.down{border-color:#BCD3E8;background:#F4F8FD}
+  .regen.down .lvbox{border-color:#CFE0F2}
+  .regen.down .lvbox b{color:#2C5AA0}
+  .pdfhint{font-size:12.5px;color:var(--ink-soft);margin-top:10px;line-height:1.7}
+  .linkbtn{border:none;background:none;color:var(--teal-deep);font-weight:600;
+    text-decoration:underline;cursor:pointer;font-size:12.5px;padding:0}
+  .btn.solidalt{background:#5B44A8;color:#fff}
+  .btn.solidalt:hover{background:#4A3690}
+  .autobar{background:#EFEAF8;color:#5B44A8;font-size:12.5px;font-weight:600;
+    padding:7px 12px;border-radius:7px;margin-bottom:12px}
+  .scenario{background:#F3F7FA;border:1px solid #D4E2EC;border-left:4px solid #2C5AA0;
+    border-radius:9px;padding:14px 17px;margin-bottom:18px}
+  .schead{display:flex;align-items:center;gap:10px;margin-bottom:9px}
+  .sctag{background:#2C5AA0;color:#fff;font-size:11.5px;font-weight:700;padding:2px 10px;border-radius:5px}
+  .sctitle{font-weight:600;font-size:14px}
+  .sctext{font-size:14.5px;line-height:1.8}
+  p.scen{background:#f4f4f4;padding:10px 12px;border-left:3px solid #555}
+
+  /* ---- AI 設定按鈕與對話框 ---- */
+  .aibtn{display:flex;align-items:center;gap:8px;padding:7px 14px;border:1px solid var(--line-strong);
+    border-radius:7px;background:#fff;color:var(--ink);font-size:14px;font-weight:600}
+  .aibtn:hover{border-color:var(--teal);color:var(--teal-deep);background:var(--teal-wash)}
+  .keydot{width:8px;height:8px;border-radius:50%;background:var(--idle);flex:0 0 8px}
+  .keydot.on{background:var(--teal)}
+  .aibtn:disabled{background:var(--paper);color:var(--idle);border-color:var(--line);
+    cursor:not-allowed}
+  .aibtn:disabled:hover{background:var(--paper);color:var(--idle);border-color:var(--line)}
+  .aibtn:disabled .keydot{background:var(--line-strong)}
+  .overlay{position:fixed;inset:0;background:rgba(27,33,48,.45);display:none;
+    align-items:flex-start;justify-content:center;padding:36px 16px;z-index:90;overflow:auto}
+  .overlay.show{display:flex}
+  .modal{background:var(--panel);border-radius:14px;box-shadow:0 20px 60px rgba(27,33,48,.28);
+    width:100%;max-width:600px;padding:22px 24px 20px}
+  .mhead{display:flex;align-items:center;margin-bottom:10px}
+  .mhead h3{margin:0;font-size:19px}
+  .mclose{margin-left:auto;border:none;background:none;font-size:24px;line-height:1;
+    color:var(--ink-soft);padding:0 4px;border-radius:6px}
+  .mclose:hover{background:var(--paper);color:var(--ink)}
+  .mdesc{margin:0 0 16px;font-size:13px;color:var(--ink-soft);line-height:1.7}
+  .mgroup{border:1px solid var(--line-strong);border-radius:10px;padding:10px 14px 13px;margin:0 0 16px}
+  .mgroup legend{font-size:12.5px;font-weight:700;padding:0 6px;color:var(--ink)}
+  .radios{display:flex;flex-wrap:wrap;gap:10px 22px}
+  .radio{display:flex;align-items:center;gap:7px;font-size:13.5px;cursor:pointer}
+  .radio input{accent-color:var(--teal);width:15px;height:15px}
+  .provline{display:flex;align-items:center;gap:10px;background:var(--teal-wash);
+    border:1px solid #C8E0DA;border-radius:9px;padding:10px 14px;margin-bottom:16px;font-size:14px}
+  .provtag{background:var(--teal);color:#fff;font-size:11.5px;font-weight:700;
+    padding:2px 10px;border-radius:5px}
+  .mfield{margin-bottom:14px}
+  .mfield>label{display:block;font-size:12.5px;font-weight:700;margin-bottom:6px}
+  .keyrow{display:flex;gap:8px}
+  .keyrow input,.keyrow select{flex:1;min-width:0;padding:9px 11px;border:1px solid var(--line-strong);
+    border-radius:8px;font-size:13.5px;background:#fff;color:var(--ink);font-family:var(--mono)}
+  .keyrow select{font-family:var(--sans)}
+  .keyrow input:focus,.keyrow select:focus{outline:2px solid var(--teal-wash);border-color:var(--teal)}
+  .keyrow .btn{padding:9px 14px;font-size:13px;white-space:nowrap}
+  .mhint{margin:7px 0 0;font-size:12px;color:var(--ink-soft);line-height:1.6}
+  .mhint a{color:var(--teal-deep)}
+  .mhint b{color:var(--teal-deep)}
+  .checkrow{display:flex;gap:9px;align-items:flex-start;font-size:13px;margin-bottom:16px;cursor:pointer}
+  .checkrow input{accent-color:var(--teal);width:15px;height:15px;margin-top:2px;flex:0 0 15px}
+  .mfoot{display:flex;flex-wrap:wrap;gap:9px;align-items:center;margin-top:18px}
+  .mspacer{flex:1}
+  .mstatus{margin:11px 0 0;font-size:12.5px;line-height:1.6;min-height:1px}
+  .mstatus.ok{color:var(--teal-deep)}
+  .mstatus.bad{color:var(--red)}
+  .mdetails{margin-top:16px;border-top:1px solid var(--line);padding-top:12px}
+  .mdetails summary{cursor:pointer;font-size:13px;font-weight:600;color:var(--ink)}
+  .mdetails ul{margin:10px 0 0 18px;padding:0;font-size:12.5px;color:var(--ink-soft);line-height:1.8}
+  .modes{display:grid;grid-template-columns:1fr;gap:11px}
+  .mode{border:1px solid var(--line-strong);border-radius:10px;padding:14px 17px;cursor:pointer;
+    background:#fff;transition:border-color .12s,box-shadow .12s}
+  .mode:hover{border-color:var(--teal)}
+  .mode.sel{border-color:var(--teal);box-shadow:0 0 0 3px var(--teal-wash);background:var(--teal-wash)}
+  .mtitle{font-weight:700;font-size:15px;display:flex;align-items:center;gap:9px}
+  .mtag{background:var(--teal);color:#fff;font-size:11px;font-weight:700;padding:1px 9px;border-radius:20px}
+  .mdesc2{font-size:13px;color:var(--ink-soft);margin-top:5px;line-height:1.65}
+  @media(max-width:760px){
+    .body{grid-template-columns:1fr}
+    .rail{display:flex;overflow-x:auto;border-right:none;border-bottom:1px solid var(--line);padding:12px}
+    .rail h3{display:none}
+    .step:not(:last-child)::after{display:none}
+    .step{padding:6px 12px;white-space:nowrap}
+    .cards{grid-template-columns:1fr}
+  }
+</style>
+</head>
+<body>
+<div class="app">
+
+  <!-- ================= 上方：控制列 ================= -->
+  <header class="topbar">
+    <div class="brand"><b>PISA 命題工作台</b><span>108 課綱 · 國中素養題</span></div>
+
+    <div class="field">
+      <label for="conn">生成方式</label>
+      <select id="conn">
+        <option value="preview">Claude 預覽（免金鑰）</option>
+        <option value="byok">使用我的 API 金鑰</option>
+      </select>
+    </div>
+
+    <!-- 本版本固定使用 Claude（Anthropic） -->
+    <select id="provider" hidden><option value="anthropic">Claude (Anthropic)</option></select>
+
+    <!-- 產生模式移到左側流程第一步 -->
+    <select id="genmode" hidden>
+      <option value="code">依課綱代碼</option>
+      <option value="topic">依主題</option>
+      <option value="both">代碼＋主題</option>
+    </select>
+
+    <div class="field">
+      <label>&nbsp;</label>
+      <button type="button" class="aibtn" id="btnAiSettings">
+        <span class="keydot" id="keyDot"></span>AI 設定
+      </button>
+    </div>
+
+    <div class="conn-hint" id="connHint"></div>
+  </header>
+
+  <div class="body">
+    <!-- ================= 左側：流程步驟 ================= -->
+    <nav class="rail" id="rail">
+      <h3>流程</h3>
+    </nav>
+
+    <!-- ================= 中間：互動 + 結果 ================= -->
+    <main class="main" id="main"></main>
+  </div>
+</div>
+
+<!-- ================= AI 設定對話框 ================= -->
+<div class="overlay" id="aiOverlay">
+ <div class="modal" role="dialog" aria-labelledby="aiTitle">
+  <div class="mhead">
+    <h3 id="aiTitle">AI 設定</h3>
+    <button class="mclose" id="aiClose" type="button" aria-label="關閉">&times;</button>
+  </div>
+
+  <p class="mdesc">用你自己的 Anthropic API 金鑰：瀏覽器直接把請求送到 Claude，不經過其他伺服器；用量由你的帳號計費。</p>
+
+  <div class="provline">
+    <span class="provtag">AI 服務</span>
+    <b>Claude（Anthropic）</b>
+    <input type="radio" name="aiprov" value="anthropic" checked hidden>
+  </div>
+
+  <div class="mfield">
+    <label for="apikey">API 金鑰</label>
+    <div class="keyrow">
+      <input id="apikey" type="password" placeholder="sk-ant-…" autocomplete="off" spellcheck="false">
+      <button type="button" class="btn ghost" id="keyToggle">顯示</button>
+    </div>
+    <p class="mhint" id="keyHint"></p>
+  </div>
+
+  <label class="checkrow">
+    <input type="checkbox" id="rememberKey" checked>
+    <span>記住在這個瀏覽器（共用電腦請取消，關掉分頁就清掉）</span>
+  </label>
+
+  <div class="mfield">
+    <label for="modelSel">模型</label>
+    <div class="keyrow">
+      <select id="modelSel"></select>
+      <button type="button" class="btn ghost" id="btnFetchModels">取得可用模型</button>
+    </div>
+  </div>
+
+  <div class="mfoot">
+    <button type="button" class="btn ghost" id="btnTestConn">測試連線</button>
+    <button type="button" class="btn ghost" id="btnClearKey">清除金鑰</button>
+    <span class="mspacer"></span>
+    <button type="button" class="btn ghost" id="aiCancel">稍後再設定</button>
+    <button type="button" class="btn primary" id="aiSave">儲存</button>
+  </div>
+  <p class="mstatus" id="aiStatus"></p>
+
+  <details class="mdetails">
+    <summary>學生資料與安全</summary>
+    <ul>
+      <li>金鑰只存在這台電腦的瀏覽器，不會上傳到任何伺服器，也不會寫進題目檔案。</li>
+      <li>共用電腦請取消「記住在這個瀏覽器」，離開前按「清除金鑰」。</li>
+      <li>題目情境請勿填入學生姓名、學號或其他可識別個資；需要人名時用化名。</li>
+      <li>送出的內容會傳到 Anthropic（Claude），請遵守所屬學校或機關的雲端服務規定。</li>
+    </ul>
+  </details>
+ </div>
+</div>
+
+<script>
+/* 108課綱 5-9年級 119條 + 課程手冊錯誤類型 */
+const CURRICULUM = [{"g":"5","d":"N","c":"N-5-1","t":"十進位的位值系統：「兆位」至「千分位」。整合整數與小數。理解基於位值系統可延伸表示更大的數和更小的數。","p":"n-III-1","e":"在多位小數時，學生用整數習慣，可能將「2.004」讀作「二點零四」，而非「二點零零四」。建議教師比較「2.004」和「2.04」讓學生理解，如果只讀成「二點零四」，將無法分辨這兩個數，造成溝通障礙。"},{"g":"5","d":"N","c":"N-5-2","t":"解題：多步驟應用問題。除「平均」之外，原則上為三步驟解題應用。","p":"n-III-2","e":""},{"g":"5","d":"N","c":"N-5-3","t":"公因數和公倍數：因數、倍數、公因數、公倍數、最大公因數、最小公倍數的意義。","p":"n-III-3","e":"學生有時搞不清楚「整除」和「因倍數」的關係。建議教師多做兩者轉換的問題。"},{"g":"5","d":"N","c":"N-5-4","t":"異分母分數：用約分、擴分處理等值分數並做比較。用通分做異分母分數的加減。養成利用約分化簡分數計算習慣。","p":"n-III-4","e":"教師應注意分數加減常見錯誤：分母與分子各自相加減。建議以最簡單的 1 2＋2 =1 而不是 2 4 為例，並在說明中讓學生注意到問題中單位的重要性。"},{"g":"5","d":"N","c":"N-5-5","t":"分數的乘法：整數乘以分數、分數乘以分數的意義。知道用約分簡化乘法計算。處理乘積一定比被乘數大的錯誤類型。透過分數計算的公式，知道乘法交換律在分數也成立。","p":"n-III-6","e":"1. 學生經常以為「乘積一定比被乘數大」。可以 1 2 倍為例，由於 1 2 倍就是「一半」，因此乘積不會比被乘數大。 2. 由於學生有「乘會變大，除會變小」的迷思概念，在記錄分數倍的式子時，有時會將「×」記成「÷」。"},{"g":"5","d":"N","c":"N-5-6","t":"整數相除之分數表示：從分裝（測量）和平分的觀點，分別說明整數相除為分數之意義與合理性。","p":"n-III-5","e":"1. 當問如「將2 個披薩，平分給3 人」這類問題時，學生可能誤以為答案是 2 6 個披薩（如下圖）。教師要強調問題問的單位是幾個披薩，以圖示破解學生的迷思。 2. 學生從帶餘數的整數除法轉移到整數相除的記法，會有答題適應的問題。為了避免學生只是形式死記，教師應注意布題，使學生容易理解餘數的新處理方式，並了解兩種記法並無衝突。"},{"g":"5","d":"N","c":"N-5-7","t":"分數除以整數：分數除以整數的意義。最後將問題轉化為乘以單位分數。","p":"n-III-6","e":""},{"g":"5","d":"N","c":"N-5-8","t":"小數的乘法：整數乘以小數、小數乘以小數的意義。乘數為小數的直式計算。教師用位值的概念說明直式計算的合理性。處理乘積一定比被乘數大的錯誤類型。","p":"n-III-7","e":"1. 處理小數乘法乘積一定比被乘數大的迷思。 2. 小數乘法的直式計算中，學生時常不會處理小數點的位置。建議教師從最基本的情況讓學生理解算則意義與紀錄方式。 3. 直式計算乘積末尾為「0」的處理，因牽涉到小數點位置的問題，學生容易犯錯。建議教師需完整處理這類問題的處理方式。"},{"g":"5","d":"N","c":"N-5-9","t":"整數、小數除以整數（商為小數）：整數除以整數（商為小數）、小數除以整數的意義。教師用位值的概念說明直式計算的合理性。能用概數協助處理除不盡的情況。熟悉分母為2、4、5、8之真分數所對應的小數。","p":"n-III-7","e":""},{"g":"5","d":"N","c":"N-5-10","t":"解題：比率與應用。整數相除的應用。含「百分率」、「折」、「成」。","p":"n-III-5 n-III-9","e":"學生誤會「打擊率」、「命中率」的取和方式是分數的取和。老師必須提醒分數的學習中，單位1（即比率的母體）的重要性。"},{"g":"5","d":"N","c":"N-5-11","t":"解題：對小數取概數。具體生活情境。四捨五入法。知道商除不盡的處理。理解近似的意義。","p":"n-III-8","e":"取概數時，若在小數點下指定位數出現0，容易造成學生的混淆。可先寫下0 確定概數的正確性，再依小數約定寫成正確之小數形式。例如3.99 取到小數點以下第1 位，可先寫出4.0，再寫成4（概念上為3.99≈4.0=4）。"},{"g":"5","d":"N","c":"N-5-12","t":"面積：「公畝」、「公頃」、「平方公里」。生活實例之應用。含與「平方公尺」的換算與計算。使用概數。","p":"n-III-11","e":""},{"g":"5","d":"N","c":"N-5-13","t":"重量：「公噸」。生活實例之應用。含與「公斤」的換算與計算。使用概數。","p":"n-III-11","e":""},{"g":"5","d":"N","c":"N-5-14","t":"體積：「立方公尺」。簡單實測、量感、估測與計算。","p":"n-III-11","e":"學生常常回答問題時錯用單位，體積單位誤用面積單位（如平方公尺）或長度單位（如公尺）。"},{"g":"5","d":"N","c":"N-5-15","t":"解題：容積。容量、容積和體積間的關係。知道液體體積的意義。","p":"n-III-12","e":""},{"g":"5","d":"N","c":"N-5-16","t":"解題：時間的乘除問題。在分數和小數學習的範圍內，解決與時間相關的乘除問題。","p":"n-III-11","e":""},{"g":"5","d":"S","c":"S-5-1","t":"三角形與四邊形的性質：操作活動與簡單推理。含三角形三內角和為180度。三角形任意兩邊和大於第三邊。平行四邊形的對邊相等、對角相等。","p":"s-III-5","e":""},{"g":"5","d":"S","c":"S-5-2","t":"三角形與四邊形的面積：操作活動與推理。利用切割重組，建立面積公式，並能應用。","p":"s-III-1","e":""},{"g":"5","d":"S","c":"S-5-3","t":"扇形：扇形的定義。「圓心角」。扇形可視為圓的一部分。將扇形與分數結合（幾分之幾圓）。能畫出指定扇形。","p":"s-III-2","e":"1. 學生常以為半圓（2 圓）以及圓心角大於180 度的扇形不是扇形。老師帶著學生仔細檢查這些圖形是不是都滿足扇形的特徵，檢查它們的圓心角。 2. 學生有時會弄混圓心角大小和扇形大小（意指面積大小）。教師可以給學生看實例，有些扇形圓心角小但面積很大，有些扇形圓心角大但面積很小。"},{"g":"5","d":"S","c":"S-5-4","t":"線對稱：線對稱的意義。「對稱軸」、「對稱點」、「對稱邊」、「對稱角」。由操作活動知道特殊平面圖形的線對稱性質。利用線對稱做簡單幾何推理。製作或繪製線對稱圖形。","p":"s-III-6","e":"有些教師會提出對稱軸為斜線的較難作圖問題，這時學生在指認對稱點，會出現位置不對的各種錯誤。教師可以提醒將對稱軸轉正（水平或垂直），請學生積極檢討發生錯誤的原因。"},{"g":"5","d":"S","c":"S-5-5","t":"正方體和長方體：計算正方體和長方體的體積與表面積。正方體與長方體的體積公式。","p":"s-III-4","e":""},{"g":"5","d":"S","c":"S-5-6","t":"空間中面與面的關係：以操作活動為主。生活中面與面平行或垂直的現象。正方體（長方體）中面與面的平行或垂直關係。用正方體（長方體）檢查面與面的平行與垂直。","p":"s-III-3","e":""},{"g":"5","d":"S","c":"S-5-7","t":"球、柱體與錐體：以操作活動為主。認識球、（直）圓柱、（直）角柱、（直）角錐、（直）圓錐。認識柱體和錐體之構成要素與展開圖。檢查柱體兩底面平行；檢查柱體側面和底面垂直，錐體側面和底面不垂直。","p":"s-III-3","e":""},{"g":"5","d":"R","c":"R-5-1","t":"三步驟問題併式：建立將計算步驟併式的習慣，以三步驟為主。介紹「平均」。與分配律連結。","p":"r-III-1","e":"多步驟問題在併式或解題時，學生忽略括號（但心中有括號），教師應指出如此將不利於表達與溝通。"},{"g":"5","d":"R","c":"R-5-2","t":"四則計算規律（II）：乘除混合計算。「乘法對加法或減法的分配律」。將計算規律應用於簡化混合計算。熟練整數四則混合計算。","p":"r-III-1","e":""},{"g":"5","d":"R","c":"R-5-3","t":"以符號表示數學公式：國中代數的前置經驗。初步體驗符號之使用，隱含「符號代表數」、「符號與運算符號的結合」的經驗。應併入其他教學活動。","p":"r-III-3","e":""},{"g":"5","d":"D","c":"D-5-1","t":"製作折線圖：製作生活中的折線圖。","p":"d-III-1","e":"有時學生會忽略數值為0 的變項。教師告訴學生，數值為0 的資料仍然是重要的溝通資訊，必須呈現在統計圖上。在折線圖的情況尤然。"},{"g":"6","d":"N","c":"N-6-1","t":"20以內的質數和質因數分解：小於20的質數與合數。2、3、5的質因數判別法。以短除法做質因數的分解。","p":"n-III-3","e":"1. 將1 混在因數分解中。這並不是原理上的錯誤，而是形式上簡化的要求，教師在指出錯誤時應小心說明理由。 2. 有些學生誤以為28=4×7 就是28 的質因數分解。教師應引導學生比較28=4×7 和28=2×2×7 這兩個分解有什麼差異，並留意哪個分解還有合數存在。"},{"g":"6","d":"N","c":"N-6-2","t":"最大公因數與最小公倍數：質因數分解法與短除法。兩數互質。運用到分數的約分與通分。","p":"n-III-3","e":"1. 學生混淆「質數」和「互質」的概念。前者為單一整數的性質，後者為兩整數的關係。教師要強調，即使兩個數都是合數如14 和15，還是可能「互質」；而相同的兩個質數如7和7，彼此並不互質。 2. 由於求最大公因數與最小公倍數所用之短除法相同，學生會亂猜該回答最大公因數或最小公倍數。由於因倍數牽涉學生之乘除法解題能力，教師在協助學生理解題意時，需由乘除法情境著手分析題目意思，協助學生釐清兩者的差異。"},{"g":"6","d":"N","c":"N-6-3","t":"分數的除法：整數除以分數、分數除以分數的意義。最後理解除以一數等於乘以其倒數之公式。","p":"n-III-6","e":"1. 在分數除法中，學生基於整數除法的經驗，往往認定商一定比被除數小。教師最好在最容易理解的「除數為單位分數」情況下，就先處理。 2. 不理解或混淆分數除法中餘數的意義。"},{"g":"6","d":"N","c":"N-6-4","t":"小數的除法：整數除以小數、小數除以小數的意義。直式計算。教師用位值的概念說明直式計算的合理性。處理商一定比被除數小的錯誤類型。","p":"n-III-7","e":"1. 同分數除法，基於整數除法的經驗，學生認定商一定比被除數小。教師宜在「除數為真小數」時處理此問題。 2. 除數為小數的直式計算容易出錯，尤其是商的小數點和餘數的小數點容易取錯，請將重心放在前者。"},{"g":"6","d":"N","c":"N-6-5","t":"解題：整數、分數、小數的四則應用問題。二到三步驟的應用解題。含使用概數協助解題。","p":"n-III-2 r-III-2","e":""},{"g":"6","d":"N","c":"N-6-6","t":"比與比值：異類量的比與同類量的比之比值的意義。理解相等的比中牽涉到的兩種倍數關係（比例思考的基礎）。解決比的應用問題。","p":"n-III-9","e":""},{"g":"6","d":"N","c":"N-6-7","t":"解題：速度。比和比值的應用。速度的意義。能做單位換算（大單位到小單位）。含不同時間區段的平均速度。含「距離=速度(\\times)時間」公式。用比例思考協助解題。","p":"n-III-9","e":"學生經常以為平均速度是速度的平均。"},{"g":"6","d":"N","c":"N-6-8","t":"解題：基準量與比較量。比和比值的應用。含交換基準時之關係。","p":"n-III-9","e":""},{"g":"6","d":"N","c":"N-6-9","t":"解題：由問題中的數量關係，列出恰當的算式解題（同R-6-4）。可包含（1）較複雜的模式（如座位排列模式）；（2）較複雜的計數：乘法原理、加法原理或其混合；（3）較複雜之情境：如年齡問題、流水問題、和差問題、雞兔問題。連結R-6-2、R-6-3。","p":"n-III-10 r-III-3","e":""},{"g":"6","d":"S","c":"S-6-1","t":"放大與縮小：比例思考的應用。「幾倍放大圖」、「幾倍縮小圖」。知道縮放時，對應角相等，對應邊成比例。","p":"s-III-7","e":"縮放率指的是邊長變化的倍率，不是面積變化的倍率。"},{"g":"6","d":"S","c":"S-6-2","t":"解題：地圖比例尺。地圖比例尺之意義、記號與應用。地圖上兩邊長的比和實際兩邊長的比相等。","p":"n-III-9 s-III-7","e":"兩張不同比例尺的地圖，學生可能有「比例尺分母愈大，相對邊長也愈大」的錯覺。"},{"g":"6","d":"S","c":"S-6-3","t":"圓周率、圓周長、圓面積、扇形面積：用分割說明圓面積公式。求扇形弧長與面積。知道以下三個比相等：（1）圓心角：360；（2）扇形弧長：圓周長；（3）扇形面積：圓面積，但應用問題只處理用（1）求弧長或面積。","p":"s-III-2","e":""},{"g":"6","d":"S","c":"S-6-4","t":"柱體體積與表面積：含角柱和圓柱。利用簡單柱體，理解「柱體體積=底面積×高」的公式。簡單複合形體體積。","p":"s-III-4","e":""},{"g":"6","d":"R","c":"R-6-1","t":"數的計算規律：小學最後應認識（1）整數、小數、分數都是數，享有一樣的計算規律。（2）整數乘除計算及規律，因分數運算更容易理解。（3）逐漸體會乘法和除法的計算實為一體。併入其他教學活動。","p":"r-III-2","e":""},{"g":"6","d":"R","c":"R-6-2","t":"數量關係：代數與函數的前置經驗。從具體情境或數量模式之活動出發，做觀察、推理、說明。","p":"r-III-3","e":""},{"g":"6","d":"R","c":"R-6-3","t":"數量關係的表示：代數與函數的前置經驗。將具體情境或模式中的數量關係，學習以文字或符號列出數量關係的關係式。","p":"r-III-3","e":""},{"g":"6","d":"R","c":"R-6-4","t":"解題：由問題中的數量關係，列出恰當的算式解題（同N-6-9）。可包含（1）較複雜的模式（如座位排列模式）；（2）較複雜的計數：乘法原理、加法原理或其混合；（3）較複雜之情境：如年齡問題、流水問題、和差問題、雞兔問題。連結R-6-2、R-6-3。","p":"r-III-3 n-III-10","e":""},{"g":"6","d":"D","c":"D-6-1","t":"圓形圖：報讀、說明與製作生活中的圓形圖。包含以百分率分配之圓形圖（製作時應提供學生已分成百格的圓形圖。）","p":"d-III-1","e":""},{"g":"6","d":"D","c":"D-6-2","t":"解題：可能性。從統計圖表資料，回答可能性問題。機率前置經驗。「很有可能」、「很不可能」、「Ａ比Ｂ可能」。","p":"d-III-2","e":"1. 在比率很接近1 時，學生可能會堅持「一定會發生」，教師可釐清「一定會發生」表示不可能發生別的情況，再和原問題比較。例如釋例1 的例子，若學生說「大家一定會抽到參加獎」可請他想像某同學抽到頭獎的可能情境，或請他想想，抽完獎是不是一定有人會抽到頭獎或二獎或參獎。 2. 在比率很接近0 時，學生可能會堅持「一定不會發生」，處理方式同前。"},{"g":"7","d":"N","c":"N-7-1","t":"100以內的質數：質數和合數的定義；質數的篩法。","p":"n-IV-1","e":"學生可能會有認為1，91 都是質數的迷思概念。"},{"g":"7","d":"N","c":"N-7-2","t":"質因數分解的標準分解式：質因數分解的標準分解式，並能用於求因數及倍數的問題。","p":"n-IV-1","e":"1. 標準分解式求最大公因數與最小公倍數的問題，學生會誤選質因數與質因數的指數。 2. 學生對於應用問題中，會誤判該求最大公因數或最小公倍數。"},{"g":"7","d":"N","c":"N-7-3","t":"負數與數的四則混合運算(含分數、小數)：使用「正、負」表徵生活中的量；相反數；數的四則混合運算。","p":"n-IV-2","e":"1. 學生可能有a −為負數的迷思概念。 2. 學生可能會有3 的相反數為2 的迷思概念。"},{"g":"7","d":"N","c":"N-7-4","t":"數的運算規律：交換律；結合律；分配律；-(a+)b=-a-b；-(a-b)=-a+b 。","p":"n-IV-2","e":"1. 學生可能會忽略正、負符號的運算，例如： −×a ( −+b c ) = ab + ac 的錯誤產生。 2. 學生對於除法的運算會有迷思概念，例如： a ÷ (b + c ) = a ÷ b + a ÷ c，a ÷ b ÷ c = a ÷ (b ÷ c )。"},{"g":"7","d":"N","c":"N-7-5","t":"數線：擴充至含負數的數線；比較數的大小；絕對值的意義；以|a-b|表示數線上兩點的距離。","p":"n-IV-2","e":"1. 教學上若有談到前述「絕對值的等價意義」，宜注意學生可能會有\\"},{"g":"7","d":"N","c":"N-7-6","t":"指數的意義：指數為非負整數的次方；a≠0時a^0=1；同底數的大小比較；指數的運算。","p":"n-IV-3","e":"1. 學生會誤認為當n 愈大，則 a n 會愈大。b n b n2. 學生會誤認為( ) =。a a 3. 當指數n 分別為奇數和偶數時，釐清 a n、( − a )n、(−− a )n 及 − a n 的異同。"},{"g":"7","d":"N","c":"N-7-7","t":"指數律：以數字例表示「同底數的乘法指數律」（a^m × a^n= a^(m+n)、(a^m)^n=a^(mn)、(a×b)^n=a^n×b^n，其中為非負整數）；以數字例表示「同底數的除法指數律」（a^m ÷ a^n= a^(m-n)，其中 m≧n 且為非負整數）。","p":"n-IV-3","e":"學生可能會將( ) n n n a b a b × = ×誤用為( ) n n n a b a b + = +或( ) n n n a b a b − = −。"},{"g":"7","d":"N","c":"N-7-8","t":"科學記號：以科學記號表達正數，此數可以是很大的數（次方為正整數），也可以是很小的數（次方為負整數）。","p":"n-IV-3","e":"1. 在科學記號與小數的轉換上易有迷思概念，例如： 2.3 × 10−4 = 0.000023 的迷思概念。 2. 單位換算中的迷思概念，例如：1公分 = 10 2 公尺的迷思概念。"},{"g":"7","d":"N","c":"N-7-9","t":"比與比例式：比；比例式；正比；反比；相關之基本運算與應用問題，教學情境應以有意義之比值為例。","p":"n-IV-4 n-IV-9","e":"1. 「已知2a = 3b，則:a b = 3:2」，學生可能有「:a b = 2:3」的迷思概念。 2. 在y 和x成正比的關係式 y = kx 中，學生可能有「k > 0」的迷思概念。 3. 在應用問題的比例式中，學生可能有「等號兩邊前後項的對應關係位置擺錯」的迷思概念 4. 學生可能有「若x增加，y 也隨之增加，則y 必和x 成正比」或「若x 增加，y 也隨之減少，則y 必和x成反比」的迷思概念。"},{"g":"7","d":"S","c":"S-7-1","t":"簡單圖形與幾何符號：點、線、線段、射線、角、三角形與其符號的介紹。＃","p":"s-IV-1","e":"1. 角的記法稱∠BAC，部分學生不知道誰是頂角 2. ∠A 的A，可能誤寫在圖形的裡面，如下圖所示："},{"g":"7","d":"S","c":"S-7-2","t":"三視圖：立體圖形的前視圖、上視圖、左（右）視圖。立體圖形限制內嵌於3×3×3的正方體且不得中空。","p":"s-IV-16","e":"1. 學生易混淆左右視圖的方向。 2. 學生繪製上視圖時，可能誤解上視圖的定義，例如從立體圖形的左上方往下看，則會產生偏差90 度的錯誤上視圖。"},{"g":"7","d":"S","c":"S-7-3","t":"垂直：垂直的符號；線段的中垂線；點到直線距離的意義。","p":"s-IV-3","e":"1. 有些學生誤以為直線有中垂線。 2. 有些學生誤以為直線有中點。 3. 有些學生誤以為與線段互相垂直的直線只有一條。"},{"g":"7","d":"S","c":"S-7-4","t":"線對稱的性質：對稱線段等長；對稱角相等；對稱點的連線段會被對稱軸垂直平分。","p":"s-IV-5","e":"1. 學生易誤認平行四邊形是線對稱圖形。 2. 學生易誤認矩形的對角線是對稱軸。 3. 學生易誤認對稱圖形的對稱軸只有一條。"},{"g":"7","d":"S","c":"S-7-5","t":"線對稱的基本圖形：等腰三角形；正方形；菱形；箏形；正多邊形。","p":"s-IV-5","e":"1. 學生容易將邊長都等長的多邊形誤為正多邊形。 2. 學生容易將內角都相等的多邊形誤為正多邊形。"},{"g":"7","d":"G","c":"G-7-1","t":"平面直角坐標系：以平面直角坐標系、方位距離標定位置；平面直角坐標系及其相關術語（縱軸、橫軸、象限）。","p":"g-IV-1","e":"1. 學生可能會混淆直角坐標系 (𝑥𝑥, 𝑦𝑦) 和 (𝑦𝑦, 𝑥𝑥) 的位置。 2. 點在第一象限，學生可能會誤認為與 𝑥𝑥 軸的距離就是其 𝑥𝑥 坐標，與 𝑦𝑦 軸的距離就是其 𝑦𝑦 坐標。當點在其他象限時，可能會有正負號的混淆。 3. 學生可能會混淆東西南北的相對關係。 4. 學生可能誤認為象限含有坐標軸，例如：(3, 0) 不屬於第一象限，也不屬於第四象限。"},{"g":"7","d":"A","c":"A-7-1","t":"代數符號：以代數符號表徵交換律、分配律、結合律；一次式的化簡及同類項；以符號記錄生活中的情境問題。","p":"a-IV-1","e":"1. 學生在利用分配律 a(b+c) = ab+ac 化簡代數式時，可能會忘記 a 既要乘 b，也要乘。如c化簡 3(x+1)−2x+1 時，可能會寫成3( x + 1) − 2 x + 1 = 3 x + 1 − 2 x + 1 = x + 2。 2. 部分學生在化簡 3−2x+7x 時，可能會寫成 3−9x。x -33. 部分學生在化簡分式9 時，可能會寫成3x-3。"},{"g":"7","d":"A","c":"A-7-2","t":"一元一次方程式的意義：一元一次方程式及其解的意義；具體情境中列出一元一次方程式。","p":"a-IV-2","e":"將應用問題轉化成數學式子時的迷思概念，例如釋例4.中「請問經過幾年後父親年齡為小桐年齡的兩倍？」，學生可能轉化為「40+ x =12×2」。"},{"g":"7","d":"A","c":"A-7-3","t":"一元一次方程式的解法與應用：等量公理；移項法則；驗算；應用問題。","p":"a-IV-2","e":"1. 當簡化方程式時，參雜有分數混合計算，因為過程中多了一些步驟，學生容易發生疏漏。如將方程式x + x =1兩邊同乘6時，誤寫成6(x + x =1。 2 3 2 3) 12. 假設方程式為 3x−6 = 9，部分學生可能會將「左右同時乘以1」誤寫成1 −6 = 3 3⋅3x 3⋅9，−6 9 而得到x −6 = 3。又或是在做「左右同時除以3」時列式列對3x =，但化簡時，將左3 3式錯誤化簡成x −6。為了避免類似的錯誤，老師可提醒學生在解一元一次方程式時，最好先將所有含未知數的項移至等號的一側，而所有未含未…"},{"g":"7","d":"A","c":"A-7-4","t":"二元一次聯立方程式的意義：二元一次方程式及其解的意義；具體情境中列出二元一次方程式；二元一次聯立方程式及其解的意義；具體情境中列出二元一次聯立方程式。","p":"a-IV-4","e":""},{"g":"7","d":"A","c":"A-7-5","t":"二元一次聯立方程式的解法與應用：代入消去法；加減消去法；應用問題。","p":"a-IV-4","e":""},{"g":"7","d":"A","c":"A-7-6","t":"二元一次聯立方程式的幾何意義：ax+by=c 的圖形；y=c 的圖形（水平線）；x=c 的圖形（鉛垂線）；二元一次聯立方程式的解只處理相交且只有一個交點的情況。","p":"g-IV-2 a-IV-4","e":""},{"g":"7","d":"A","c":"A-7-7","t":"一元一次不等式的意義：不等式的意義；具體情境中列出一元一次不等式。","p":"a-IV-3","e":""},{"g":"7","d":"A","c":"A-7-8","t":"一元一次不等式的解與應用：單一的一元一次不等式的解；在數線上標示解的範圍；應用問題。","p":"a-IV-3","e":"1. 部份學生常會忘記「不等式兩側同乘以一負數，不等號方向改變」。 2. 部份學生在看到一個未知數時，心理上會覺得那代表一個正數（這或許是因為小學階段碰到的數都是正數），而犯下類似「若5 > 3，則5𝑥𝑥> 3𝑥𝑥」的錯誤。 3. 部份學生會誤認x > 2的解只包含整數解，例如寫成x = 3,4,5,...。"},{"g":"7","d":"D","c":"D-7-1","t":"統計圖表：蒐集生活中常見的數據資料，整理並繪製成含有原始資料或百分率的統計圖表：直方圖、長條圖、圓形圖、折線圖、列聯表。遇到複雜數據時可使用計算機輔助，教師可使用電腦應用軟體演示教授。","p":"d-IV-1 n-IV-9","e":"學生可能選擇不適當的統計圖，例如：不具順序或不具連續性的資料，統計圖卻選擇以直方圖、或折線圖呈現。"},{"g":"7","d":"D","c":"D-7-2","t":"統計數據：用平均數、中位數與眾數描述一組資料的特性；使用計算機的「M+」或「Σ」鍵計算平均數。","p":"n-IV-9 d-IV-1","e":"誤認為任何資料中平均數和中位數都必定很接近，甚至相等。"},{"g":"8","d":"N","c":"N-8-1","t":"二次方根：二次方根的意義；根式的化簡及四則運算。","p":"n-IV-9","e":"1. 根式和二次方根觀念的混淆，例如：學生可能將4 誤解為4 = ±2。 2. 在根式的四則運算中，未將根式化至最簡，產生同類項不能完全合併的情形。例如：出現8 + 2 −的答案。1 3. 學生可能出現2 + 3 = 2 + 3 = 5、2 3 = 2 × 3 = 6 等錯誤概念。 4. 乘法公式的誤用可能產生的迷思概念，例如：2 2 (1) 5 + 3 3 − 5 = 5 − 3 = 5 − 3 = 2， ( )( ) ( ) ( ) 2 2 3 − 5 = 3 − 5 = −。2 正確答案應為( ) ( ) (…"},{"g":"8","d":"N","c":"N-8-2","t":"二次方根的近似值：二次方根的近似值；二次方根的整數部分；十分逼近法。使用計算機 √ 鍵。","p":"n-IV-6 n-IV-9","e":"1. 學生會有220 的整數部分為220 的迷思概念。 2. 學生會誤認為1.414 為2 的真正的值，也會誤認為以計算機操作2 所得的也為真正的值。"},{"g":"8","d":"N","c":"N-8-3","t":"認識數列：生活中常見的數列及其規律性（包括圖形的規律性）。","p":"n-IV-7","e":"1. 設 an = 2n + 3，則此數列是否有一項的值為3 ？由2n + 3 = 3 可得 n = 0，學生可能會回答「有，此時 n = 0」的迷思概念。 2. 學生在上述數列中，也可能會混淆「數值為5」和「第5 項」的意義。"},{"g":"8","d":"N","c":"N-8-4","t":"等差數列：等差數列；給定首項、公差計算等差數列的一般項。","p":"n-IV-7","e":"1. 學生可能會誤將公差記為 𝑑𝑑= 𝑎𝑎𝑛𝑛−𝑎𝑎𝑛𝑛+1。例如：將等差數列1，6，11，16，21 的公差算成 𝑑𝑑= 1 −6 = −5。 2. 學生可能認為2，6，2，6，2，6 為等差數列，也可能認為2，2，2，2 不是等差數列。 3. 學生可能記錯等差數列第n 項的公式，例如：n a a nd = +。"},{"g":"8","d":"N","c":"N-8-5","t":"等差級數求和：等差級數求和公式；生活中相關的問題。","p":"n-IV-8","e":"求級數和時，對項數有迷思概念。例如：等差級數1−+ 0 + 1 + 2 + + m 中，學生可能將之誤認為總共有m 項，事實上共有 m + 2 項。"},{"g":"8","d":"N","c":"N-8-6","t":"等比數列：等比數列；給定首項、公比計算等比數列的一般項。","p":"n-IV-7","e":"1. 學生可能會誤將公比記為。例如：將等比數列81，27，9，3，1 的公比算成 𝑎𝑎𝑛𝑛 𝑎𝑎𝑛𝑛+1 𝑟𝑟= 𝑟𝑟= 812. 學生可能記錯等比數列第n 27 = 3。3. 學生可能認為2，6，2，6，2，6 為等比數列，也可能認為2，2−，2，2−，2， 項的公式，例如：a𝑛𝑛= 𝑎𝑎1 ∙𝑟𝑟𝑛𝑛。−不是等比數列。2"},{"g":"8","d":"S","c":"S-8-1","t":"角：角的種類；兩個角的關係（互餘、互補、對頂角、同位角、內錯角、同側內角）；角平分線的意義。","p":"s-IV-2","e":"1. 學生容易對同位角與同側內角的定義混淆。 2. 如下圖，學生容易誤解∠1與∠2互為對頂角。"},{"g":"8","d":"S","c":"S-8-2","t":"凸多邊形的內角和：凸多邊形的意義；內角與外角的意義；凸多邊形的內角和公式；正邊形的每個內角度數。","p":"s-IV-2","e":"1. 學生對於外角的認知容易產生迷思，以為是三角形外面的角。如下圖所示，學生誤以為∠A外角的度數=3600−∠A。 2. 三角形ABC，沿著BC 從B 到C，再沿著AC 從C 到A，其旋轉的角度為∠DCA，學生容易誤認為∠BCA。"},{"g":"8","d":"S","c":"S-8-3","t":"平行：平行的意義與符號；平行線截角性質；兩平行線間的距離處處相等。","p":"s-IV-3","e":"學生習慣背誦同位角相等，內錯角相等，同側內角互補；事實上，同位角不一定相等，內錯角也不一定相等，同側內角不一定互補；前提必須兩直線平行下才成立。"},{"g":"8","d":"S","c":"S-8-4","t":"全等圖形：全等圖形的意義（兩個圖形經過平移、旋轉或翻轉可以完全疊合）；兩個多邊形全等則其對應邊和對應角相等（反之亦然）。","p":"s-IV-4","e":"學生誤以為兩多邊形所有對應邊都相等就是全等圖形；或者，誤以為兩多邊形所有對應角都相等就是全等圖形。"},{"g":"8","d":"S","c":"S-8-5","t":"三角形的全等性質：三角形的全等判定（SAS、SSS、ASA、AAS、RHS）；全等符號（≅）。","p":"s-IV-9","e":"1. 學生對於判斷SAS、SSS、ASA、AAS、RHS 全等性質仍陌生並充滿迷思，尤其是遇見一組直角三角形時，都會誤認一定是RHS，事實上可能是ASA 或AAS 或其他。 2. 學生容易將AAS 與ASA 視為相同，（忽略了順序關係）；同樣的，SSA 與SAS 都是兩邊一角的條件，也視為相同的全等性質。"},{"g":"8","d":"S","c":"S-8-6","t":"畢氏定理：畢氏定理（勾股弦定理、商高定理）的意義及其數學史；畢氏定理在生活上的應用；三邊長滿足畢氏定理的三角形必定是直角三角形。","p":"s-IV-7","e":"1. 學生對於斜邊的位置有迷思，如右圖所示，∠BAC=900，學生誤認為AB是斜邊。 2. 學生習慣背誦3，4，5；給定直角三角形的兩邊長，如圖所示，學生容易誤認為x=5。 3. 如圖所示，一直角三角形的三邊分別有三個正方形，已知兩個正方形面積為3，4；第三個正方形面積學生容易誤判為5。"},{"g":"8","d":"S","c":"S-8-7","t":"平面圖形的面積：正三角形的高與面積公式，及其相關之複合圖形的面積。","p":"s-IV-8","e":"學生常常混淆正三角形的高與面積的公式。"},{"g":"8","d":"S","c":"S-8-8","t":"三角形的基本性質：等腰三角形兩底角相等；非等腰三角形大角對大邊，大邊對大角；三角形兩邊和大於第三邊；外角等於其內對角和。","p":"n-IV-4 s-IV-9","e":""},{"g":"8","d":"S","c":"S-8-9","t":"平行四邊形的基本性質：關於平行四邊形的內角、邊、對角線等的幾何性質。","p":"s-IV-8","e":"1. 學生誤認為一組對邊平行且另一組對邊相等的四邊形是平行四邊形。 2. 學生誤認為平行四邊形的對角線為內角平分線。 3. 學生誤認為平行四邊形為線對稱圖形。"},{"g":"8","d":"S","c":"S-8-10","t":"正方形、長方形、箏形的基本性質：長方形的對角線等長且互相平分；菱形對角線互相垂直平分；箏形的其中一條對角線垂直平分另一條對角線。","p":"s-IV-8","e":"1. 學生易誤認長方形（矩形）是正方形的一種。 2. 學生易誤認長方形（矩形）的對角線也是對稱軸。"},{"g":"8","d":"S","c":"S-8-11","t":"梯形的基本性質：等腰梯形的兩底角相等；等腰梯形為線對稱圖形；梯形兩腰中點的連線段長等於兩底長和的一半，且平行於上下底。","p":"s-IV-8","e":"學生誤認為梯形的兩腰中點連線將梯形面積平分。"},{"g":"8","d":"S","c":"S-8-12","t":"尺規作圖與幾何推理：複製已知的線段、圓、角、三角形；能以尺規作出指定的中垂線、角平分線、平行線、垂直線；能寫出幾何推理所依據的幾何性質。＃","p":"s-IV-13","e":""},{"g":"8","d":"G","c":"G-8-1","t":"直角坐標系上兩點距離公式：直角坐標系上兩點 A(a,b) 和 B(c,d) 的距離為；線段AB=√((a-c)^2+(b-d)^2) ；生活上相關問題。","p":"g-IV-1","e":"學生可能誤認為 (2,−1) 和 (8, 7) 的兩點距離為 √(8 −2)2 + (7 −1)2。"},{"g":"8","d":"A","c":"A-8-1","t":"二次式的乘法公式：(a+b)^2=a^2+2ab+b^2；(a-b)^2=a^2-2ab+b^2；(a+b)(a-b)=a^2-b^2；(a+b)(c+d)=ac+ad+bc+bd。","p":"a-IV-5","e":"1. 學生常誤認 (a+b)(c+d)= ac+bd及(a+b)2 = a2 +b2。 2. 學生常誤算 1032 −972 = (100+3)(100−3)。"},{"g":"8","d":"A","c":"A-8-2","t":"多項式的意義：一元多項式的定義與相關名詞（多項式、項數、係數、常數項、一次項、二次項、最高次項、升冪、降冪）。","p":"a-IV-5","e":"1. 在多項式裡，一次項為，但會有少數學生憑直覺誤以為一次項為2x。 2. 學生會誤以為𝑥𝑥多項式ax2 +bx +c的次數恆為2。"},{"g":"8","d":"A","c":"A-8-3","t":"多項式的四則運算：直式、橫式的多項式加法與減法；直式的多項式乘法（乘積最高至三次）；被除式為二次之多項式的除法運算。","p":"a-IV-5","e":"1. 學生在做長除法時，常將加減混淆，以下為錯誤的類型。 2. 基於過去整數除法的經驗，部分學生在長除法取商的時候會覺得係數是整數，如3x2 −4除以2x −3時，得商為x，而非正確的3 x。 3. 在除式為單項式時，部分學生會犯下面形式的錯誤。"},{"g":"8","d":"A","c":"A-8-4","t":"因式分解：因式的意義（限制在二次多項式的一次因式）；二次多項式的因式分解意義。","p":"a-IV-6","e":"部分學生會誤認為2 不是3x2 −1的因式，或3x −3不是x(x −1)的因式。"},{"g":"8","d":"A","c":"A-8-5","t":"因式分解的方法：提公因式法；利用乘法公式與十字交乘法因式分解。","p":"a-IV-6","e":"1. 部份學生會將2x2誤解成(2x)2，而誤認2x2 −9 = (2x−3)(2x+3)。 2. 部份學生會誤記乘法公式，而以為x2 +9 = (x +3)2。"},{"g":"8","d":"A","c":"A-8-6","t":"一元二次方程式的意義：一元二次方程式及其解，具體情境中列出一元二次方程式。","p":"a-IV-6","e":"部份學生會以為x2 +7 = x2 +3x +5是一元二次方程式。"},{"g":"8","d":"A","c":"A-8-7","t":"一元二次方程式的解法與應用：利用因式分解、配方法、公式解一元二次方程式；應用問題；使用計算機計算一元二次方程式根的近似值。","p":"a-IV-6","e":"1. 部份學生因為無法因式分解x 2 −7，而誤以為x 2 −7= 0無解。 2. 部份學生解x(x+1)= x(2x−1)時會將x 消掉，而只得到x = 2 的解。 3. 部份學生在用配方法解一元二次方程式時，忘記左右要同加一數，例如解 x2 +4x = 3 時誤寫為 x2 +4x+4 = 3。類似情況也會發生在左右同乘一數。"},{"g":"8","d":"F","c":"F-8-1","t":"一次函數：透過對應關係認識函數（不要出現 f(x) 的抽象型式）、常數函數（y=c）、一次函數（y=ax+_b）。","p":"f-IV-1","e":"學生常誤認為 𝑦𝑦= 𝑐𝑐 不是函數。"},{"g":"8","d":"F","c":"F-8-2","t":"一次函數的圖形：常數函數的圖形；一次函數的圖形。","p":"f-IV-1","e":"學生常誤認為 𝑦𝑦=𝑥𝑥 也是一次函數。"},{"g":"8","d":"D","c":"D-8-1","t":"統計資料處理：累積次數、相對次數、累積相對次數折線圖。","p":"n-IV-9 d-IV-1","e":"當將連續資料整理成各組資料的次數分配表時，學生常誤解組間邊界數據的處理。例如：表一中的座號22 號的成績為80 分，學生可能計算分組的累積次數時，誤將他計入60~80的分組次數。"},{"g":"9","d":"N","c":"N-9-1","t":"連比：連比的記錄；連比推理；連比例式；及其基本運算與相關應用問題；涉及複雜數值時使用計算機協助計算。","p":"n-IV-4 n-IV-9","e":"1. 已知:a b : c = 5:3:7，學生可能會誤解成 a = 5、 b = 3、 c = 7，或誤解a、b、c 皆大於0。 2. 已知a、b、c 滿足2a = 3b = 4c，學生可能會誤解成:a b : c = 2:3:4。 3. 在連比例式中誤用「內項乘積=外項乘積」的運算方法。例如：已知:a b : c = 5:6:7，學生可能會誤解成7 a = 6b = 5c。"},{"g":"9","d":"S","c":"S-9-1","t":"相似形：平面圖形縮放的意義；多邊形相似的意義；對應角相等；對應邊長成比例。","p":"s-IV-6","e":"1. 學生誤以為兩個長方形相似。 2. 學生誤以為兩個菱形相似。 3. 學生誤以為兩個等腰三角形相似。 4. 學生誤以為兩個直角三角形相似。"},{"g":"9","d":"S","c":"S-9-2","t":"三角形的相似性質：三角形的相似判定（AA、SAS、SSS）；對應邊長之比=對應高之比；對應面積之比=對應邊長平方之比；利用三角形相似的概念解應用問題；相似符號（~）。","p":"s-IV-10","e":"1. 學生對於在三角形內做平行線截出相似三角形容易接受，DE// BC，則∆ADE〜∆ABC，如下左圖所示。但是對於做截線但不平行底邊時（DE 不平行BC），其中一截角（∠ADE）等於底邊另一底角（∠C）時，因為∠A 是公共角，依據AA 相似，∆ADE〜∆ACB，容易出現迷思概念，對應點與對應邊容易對錯；如下右圖所示。A D E B C 2. 在三角形內做一平行底邊的直線可截出一組小三角形與原三角形相似（∆ADE 與∆ABC）；但是對梯形做一平行線平行下底時，小梯形與原梯形不會相似（AEFD 不相似ABCD）。A …"},{"g":"9","d":"S","c":"S-9-3","t":"平行線截比例線段：連接三角形兩邊中點的線段必平行於第三邊（其長度等於第三邊的一半）；平行線截比例線段性質；利用截線段成比例判定兩直線平行；平行線截比例線段性質的應用。","p":"s-IV-6 s-IV-10","e":"如右圖，學生誤以為若 AD : AB = DE : BC，則DE 平行BC。"},{"g":"9","d":"S","c":"S-9-4","t":"相似直角三角形邊長比值的不變性：直角三角形中某一銳角的角度決定邊長比值，該比值為不變量，不因相似直角三角形的大小而改變；三內角為 30°, 60°, 90° 其邊長比記錄為「1:√3:2」；三內角為 45°, 45°, 90° 其邊長比記錄為「1: 1 :√2」。","p":"s-IV-10 s-IV-12 n-IV-9","e":"學生容易誤記「30° , 60° , 90°」的對應邊連比例式為 :1 2 : 3 或 1 : 2 : 3"},{"g":"9","d":"S","c":"S-9-5","t":"圓弧長與扇形面積：以 π 表示圓周率；弦、圓弧、弓形的意義；圓弧長公式；扇形面積公式。","p":"s-IV-14","e":"1. 半徑不是弦，但是存在有半徑長度的弦。 2. 扇形是兩條半徑與一圓弧所圍成的圖形，對於扇形的周長，學生經常忽略兩條半徑。對於看起來像扇子，但不是由兩條半徑所圍出來的圖形就不能稱為扇形。"},{"g":"9","d":"S","c":"S-9-6","t":"圓的幾何性質：圓心角、圓周角與所對應弧的度數三者之間的關係；圓內接四邊形對角互補；切線段等長。","p":"s-IV-14","e":"學生容易記錯圓心角與圓周角的公式。"},{"g":"9","d":"S","c":"S-9-7","t":"點、直線與圓的關係：點與圓的位置關係（內部、圓上、外部）；直線與圓的位置關係（不相交、相切、交於兩點）；圓心與切點的連線垂直此切線（切線性質）；圓心到弦的垂直線段（弦心距）垂直平分此弦。","p":"s-IV-14","e":""},{"g":"9","d":"S","c":"S-9-8","t":"三角形的外心：外心的意義與外接圓；三角形的外心到三角形的三個頂點等距；直角三角形的外心即斜邊的中點。","p":"s-IV-11","e":"直角三角形中，斜邊上的中線、斜邊上的高、斜邊的中垂線，這三條線容易被誤解。"},{"g":"9","d":"S","c":"S-9-9","t":"三角形的內心：內心的意義與內切圓；三角形的內心到三角形的三邊等距；三角形的面積=周長內切圓半徑；直角三角形的內切圓半徑=（兩股和－斜邊）。","p":"s-IV-11","e":"學生容易混淆內心與外心的性質，例如O 是三角形ABC 的內心，學生誤認OC OB OA = =。"},{"g":"9","d":"S","c":"S-9-10","t":"三角形的重心：重心的意義與中線；三角形的三條中線將三角形面積六等份；重心到頂點的距離等於它到對邊中點的兩倍；重心的物理意義。","p":"s-IV-11","e":"直角三角形斜邊上的中線易被誤解為斜邊上的高。"},{"g":"9","d":"S","c":"S-9-11","t":"證明的意義：幾何推理（須說明所依據的幾何性質）；代數推理（須說明所依據的代數性質）。","p":"s-IV-3 s-IV-4 s-IV-5 s-IV-6 s-IV-9 s-IV-10 a-IV-1","e":""},{"g":"9","d":"S","c":"S-9-12","t":"空間中的線與平面：長方體與正四面體的示意圖，利用長方體與正四面體作為特例，介紹線與線的平行、垂直與歪斜關係，線與平面的垂直與平行關係。","p":"s-IV-15","e":"學生對於平面中直線與平面的垂直存在迷思概念。"},{"g":"9","d":"S","c":"S-9-13","t":"表面積與體積：直角柱、直圓錐、正角錐的展開圖；直角柱、直圓錐、正角錐的表面積；直角柱的體積。","p":"s-IV-16","e":"學生容易誤認直圓柱的展開圖中，側面的展開圖只能長方形，其實也可以平行四邊形。"},{"g":"9","d":"F","c":"F-9-1","t":"二次函數的意義：二次函數的意義；具體情境中列出兩量的二次函數關係。","p":"f-IV-2","e":""},{"g":"9","d":"F","c":"F-9-2","t":"二次函數的圖形與極值：二次函數的相關名詞（對稱軸、頂點、最低點、最高點、開口向上、開口向下、最大值、最小值）；描繪 y=ax^2、y=ax^2+k、y=a(x-h)^2、y=a(x-h)^2+k的圖形；對稱軸就是通過頂點（最高點、最低點）的鉛垂線；y=ax^2 的圖形與 y=a(x-h)^2+k的圖形的平移關係；已配方好之二次函數的最大值與最小值。","p":"f-IV-2 f-IV-3","e":"有些學生會誤認為𝑦𝑦= 𝑎𝑎(𝑥𝑥−ℎ)2 + 𝑘𝑘的圖形為折線圖，例如：𝑦𝑦= 𝑥𝑥2的圖形誤認為下圖。"},{"g":"9","d":"D","c":"D-9-1","t":"統計數據的分布：全距；四分位距；盒狀圖。","p":"n-IV-9 d-IV-1","e":""},{"g":"9","d":"D","c":"D-9-2","t":"認識機率：機率的意義；樹狀圖（以兩層為限）。","p":"d-IV-2","e":""},{"g":"9","d":"D","c":"D-9-3","t":"古典機率：具有對稱性的情境下（銅板、骰子、撲克牌、抽球等）之機率；不具對稱性的物體（圖釘、圓錐、爻杯）之機率探究。","p":"n-IV-9 d-IV-2","e":"1. 隨機選取一位班上同學，此同學為女生的機率為何？學生常誤認為2，而忽視班上男生、女生的人數是否相等。 2. 有些學童會誤認為「若第一次出現正面，第二次就要出現反面」。學生最後需能體認，即使投擲一銅板已出現10 次正面，下次投擲仍然有一半的機會是正面。"}];
+/* ============================================================
+   狀態
+   ============================================================ */
+const STEPS = [
+  {key:"mode",     t:"產生模式", s:"代碼／主題／兩者"},
+  {key:"setup",    t:"設定參數", s:"年級／領域／條目"},
+  {key:"cards",    t:"生成情境卡", s:"四個 PISA 情境"},
+  {key:"pick",     t:"選定情境", s:"人機協作(HITP)選卡"},
+  {key:"gen",      t:"生成四題", s:"形成／運用／詮釋／評估"},
+  {key:"validate", t:"格式驗證", s:"自動檢核安全網"},
+  {key:"result",   t:"呈現結果", s:"檢視 · 重出 · 匯出"},
+];
+const PROC = [
+  {name:"形成", en:"Formulate", cls:"form"},
+  {name:"運用", en:"Employ",    cls:"emp"},
+  {name:"詮釋", en:"Interpret", cls:"intp"},
+  {name:"評估", en:"Evaluate",  cls:"eval"},
+];
+const CN_NUM = ["一","二","三","四"];
+/* v4 接點 A/B/H：知識元件圖（5–9 年級＋先備閉包）與情境保留詞 */
+const KC = {"A-7-1":{"g":7,"ty":"procedure","t2":"concept","t":"代數符號：以代數符號表徵交換律、分配律、結合律；一次式的化簡及同類項；以符號記錄生活中的情境問題。","pre":["R-6-1"],"nx":["A-8-1","A-8-2"]},"A-7-2":{"g":7,"ty":"concept","t2":"principle","t":"一元一次方程式的意義：一元一次方程式及其解的意義；具體情境中列出一元一次方程式。","pre":["R-5-3"],"nx":["F-8-1","F-8-2"]},"A-7-3":{"g":7,"ty":"procedure","t2":"principle","t":"一元一次方程式的解法與應用：等量公理；移項法則；驗算；應用問題。","pre":[],"nx":["A-8-7"]},"A-7-4":{"g":7,"ty":"concept","t2":"principle","t":"二元一次聯立方程式的意義：二元一次方程式及其解的意義；具體情境中列出二元一次方程式；二元一次聯立方程式及其解的意義；具體情境中列出二元一次聯立方程式。","pre":[],"nx":[]},"A-7-5":{"g":7,"ty":"procedure","t2":"principle","t":"二元一次聯立方程式的解法與應用：代入消去法；加減消去法；應用問題。","pre":[],"nx":[]},"A-7-6":{"g":7,"ty":"principle","t2":"concept","t":"二元一次聯立方程式的幾何意義：$ax+by=c$的圖形；$y=c$的圖形（水平線）；$x=c$的圖形（鉛垂線）；二元一次聯立方程式的解只處理相交且只有一個交點的情況。","pre":[],"nx":["F-8-2"]},"A-7-7":{"g":7,"ty":"concept","t2":"principle","t":"一元一次不等式的意義：不等式的意義；具體情境中列出一元一次不等式。","pre":[],"nx":[]},"A-7-8":{"g":7,"ty":"procedure","t2":"concept","t":"一元一次不等式的解與應用：單一的一元一次不等式的解；在數線上標示解的範圍；應用問題。","pre":[],"nx":[]},"A-8-1":{"g":8,"ty":"procedure","t2":"principle","t":"二次式的乘法公式：$(a+b)^{2}=a^{2}+2ab+b^{2}$；$(a-b)^{2}=a^{2}-2ab+b^{2}$；$(a+b)(a-b)=a^{2}-b^{2}$；","pre":["A-7-1"],"nx":[]},"A-8-2":{"g":8,"ty":"fact","t2":"concept","t":"多項式的意義：一元多項式的定義與相關名詞（多項式、項數、係數、常數項、一次項、二次項、最高次項、升冪、降冪）。","pre":["A-7-1"],"nx":[]},"A-8-3":{"g":8,"ty":"procedure","t2":"","t":"多項式的四則運算：直式、橫式的多項式加法與減法；直式的多項式乘法（乘積最高至三次）；被除式為二次之多項式的除法運算。","pre":[],"nx":[]},"A-8-4":{"g":8,"ty":"concept","t2":"principle","t":"因式分解：因式的意義（限制在二次多項式的一次因式）；二次多項式的因式分解意義。","pre":[],"nx":[]},"A-8-5":{"g":8,"ty":"procedure","t2":"","t":"因式分解的方法：提公因式法；利用乘法公式與十字交乘法因式分解。","pre":[],"nx":[]},"A-8-6":{"g":8,"ty":"concept","t2":"principle","t":"一元二次方程式的意義：一元二次方程式及其解，具體情境中列出一元二次方程式。","pre":[],"nx":["F-9-1"]},"A-8-7":{"g":8,"ty":"procedure","t2":"principle","t":"一元二次方程式的解法與應用：利用因式分解、配方法、公式解一元二次方程式；應用問題；使用計算機計算一元二次方程式根的近似值。","pre":["A-7-3"],"nx":[]},"D-1-1":{"g":1,"ty":"fact","t2":"concept","t":"簡單分類：以操作活動為主。能蒐集、分類、記錄、呈現日常生活物品，報讀、說明已處理好之分類。觀察分類的模式，知道同一組資料可有不同的分類方式。","pre":[],"nx":["D-2-1"]},"D-2-1":{"g":2,"ty":"concept","t2":"","t":"分類與呈現：以操作活動為主。能蒐集、分類、記錄、呈現資料、生活物件或幾何形體。討論分類之中還可以再分類的情況。","pre":["D-1-1"],"nx":["D-3-1"]},"D-3-1":{"g":3,"ty":"procedure","t2":"","t":"一維表格與二維表格：以操作活動為主。報讀、說明與製作生活中的表格。二維表格含列聯表。","pre":["D-2-1"],"nx":["D-4-1"]},"D-4-1":{"g":4,"ty":"fact","t2":"","t":"報讀長條圖與折線圖以及製作長條圖：報讀與說明生活中的長條圖與折線圖。配合其他領域課程，學習製作長條圖。","pre":["D-3-1"],"nx":["D-5-1"]},"D-5-1":{"g":5,"ty":"procedure","t2":"","t":"製作折線圖：製作生活中的折線圖。","pre":["D-4-1"],"nx":["D-6-1"]},"D-6-1":{"g":6,"ty":"procedure","t2":"","t":"圓形圖：報讀、說明與製作生活中的圓形圖。包含以百分率分配之圓形圖（製作時應提供學生已分成百格的圓形圖。）","pre":["D-4-1","S-5-3","N-5-10","D-5-1"],"nx":["D-7-1"]},"D-6-2":{"g":6,"ty":"procedure","t2":"","t":"解題：可能性。從統計圖表資料，回答可能性問題。機率前置經驗。「很有可能」、「很不可能」、「Ａ比Ｂ可能」。","pre":["D-4-1","N-5-10"],"nx":["D-9-2","D-9-3"]},"D-7-1":{"g":7,"ty":"concept","t2":"procedure","t":"統計圖表：蒐集生活中常見的數據資料，整理並繪製成含有原始資料或百分率的統計圖表：直方圖、長條圖、圓形圖、折線圖、列聯表。遇到複雜數據時可使用計算機輔助，教師可使用電腦應用軟體演示教","pre":["D-6-1"],"nx":["D-8-1"]},"D-7-2":{"g":7,"ty":"concept","t2":"principle","t":"統計數據：用平均數、中位數與眾數描述一組資料的特性；使用計算機的「M+」或「Σ」鍵計算平均數。","pre":["D-6-1"],"nx":["D-8-1"]},"D-8-1":{"g":8,"ty":"concept","t2":"procedure","t":"統計資料處理：累積次數、相對次數、累積相對次數折線圖。","pre":["D-7-1","D-7-2"],"nx":["D-9-1","D-9-2","D-9-3"]},"D-9-1":{"g":9,"ty":"concept","t2":"procedure","t":"統計數據的分布：全距；四分位距；盒狀圖。","pre":["D-8-1"],"nx":["D-10-2"]},"D-9-2":{"g":9,"ty":"concept","t2":"principle","t":"認識機率：機率的意義；樹狀圖（以兩層為限）。","pre":["D-8-1"],"nx":["D-10-3","D-10-4"]},"D-9-3":{"g":9,"ty":"principle","t2":"concept","t":"古典機率：具有對稱性的情境下（銅板、骰子、撲克牌、抽球等）之機率；不具對稱性的物體（圖釘、圓錐、爻杯）之機率探究。","pre":["D-8-1"],"nx":["D-10-3","D-10-4"]},"F-8-1":{"g":8,"ty":"concept","t2":"principle","t":"一次函數：透過對應關係認識函數（不要出現$f(x)$的抽象型式）、常數函數（$y=c$）、一次函數（$y=ax+b$）。","pre":["A-7-6","G-7-1"],"nx":["F-9-1","F-9-2"]},"F-8-2":{"g":8,"ty":"principle","t2":"procedure","t":"一次函數的圖形：常數函數的圖形；一次函數的圖形。","pre":["A-7-6","G-7-1"],"nx":["F-9-1","F-9-2"]},"F-9-1":{"g":9,"ty":"concept","t2":"principle","t":"二次函數的意義：二次函數的意義；具體情境中列出兩量的二次函數關係。","pre":["F-8-1","F-8-2"],"nx":["F-10-1"]},"F-9-2":{"g":9,"ty":"principle","t2":"concept","t":"二次函數的圖形與極值：二次函數的相關名詞（對稱軸、頂點、最低點、最高點、開口向上、開口向下、最大值、最小值）；描繪$y=ax^{2}$、$y=ax^{2}+k$、$y=a(x-h)","pre":["F-8-1","F-8-2"],"nx":["F-10-1"]},"G-7-1":{"g":7,"ty":"concept","t2":"procedure","t":"平面直角坐標系：以平面直角坐標系、方位距離標定位置；平面直角坐標系及其相關術語（縱軸、橫軸、象限）。","pre":["S-6-2"],"nx":["G-8-1"]},"G-8-1":{"g":8,"ty":"principle","t2":"procedure","t":"直角坐標系上兩點距離公式：直角坐標系上兩點$A(a,b)$和$B(c,d)$的距離為$\\overline{AB}=\\sqrt{(a-c)^{2}+(b-d)^{2}}$；生活上相關","pre":["N-7-5","G-7-1"],"nx":["F-9-2"]},"N-1-1":{"g":1,"ty":"concept","t2":"procedure","t":"一百以內的數：含操作活動。用數表示多少與順序。結合數數、位值表徵、位值表。位值單位「個」和「十」。位值單位換算。認識0的位值意義。","pre":[],"nx":["N-2-1"]},"N-1-5":{"g":1,"ty":"concept","t2":"","t":"長度（同S-1-1）：以操作活動為主。初步認識、直接比較、間接比較（含個別單位）。","pre":[],"nx":["N-2-11"]},"N-1-6":{"g":1,"ty":"fact","t2":"","t":"日常時間用語：以操作活動為主。簡單日期報讀「幾月幾日」；「明天」、「今天」、「昨天」；「上午」、「中午」、「下午」、「晚上」。簡單時刻報讀「整點」與「半點」。","pre":[],"nx":["N-2-13","N-2-14"]},"N-2-1":{"g":2,"ty":"concept","t2":"procedure","t":"一千以內的數：含位值積木操作活動。結合點數、位值表徵、位值表。位值單位「百」。位值單位換算。","pre":["N-1-1"],"nx":["N-3-1"]},"N-2-10":{"g":2,"ty":"concept","t2":"","t":"單位分數的認識：從等分配的活動（如摺紙）認識單部分為全部的「幾分之一」。知道日常語言「的一半」、「的二分之一」、「的四分之一」的溝通意義。在已等分割之格圖中，能說明一格為全部的「幾","pre":[],"nx":["N-3-9"]},"N-2-12":{"g":2,"ty":"concept","t2":"","t":"容量、重量、面積：以操作活動為主。此階段量的教學應包含初步認識、直接比較、間接比較（含個別單位）。不同的量應分不同的單元學習。","pre":["N-1-5"],"nx":["N-3-14","N-3-15","N-3-16"]},"N-2-13":{"g":2,"ty":"concept","t2":"","t":"鐘面的時刻：以操作活動為主。以鐘面時針與分針之位置認識「幾時幾分」。含兩整時時刻之間的整時點數（時間加減的前置經驗）。","pre":["N-1-6"],"nx":["N-3-17"]},"N-2-4":{"g":2,"ty":"procedure","t2":"","t":"解題：簡單加減估算。具體生活情境。以百位數估算為主。","pre":[],"nx":["N-3-8"]},"N-2-8":{"g":2,"ty":"procedure","t2":"","t":"解題：兩步驟應用問題（加、減、乘）。加減混合、加與乘、減與乘之應用解題。不含併式。不含連乘。","pre":[],"nx":["N-3-7"]},"N-2-9":{"g":2,"ty":"concept","t2":"","t":"解題：分裝與平分。以操作活動為主。除法前置經驗。理解分裝與平分之意義與方法。引導學生在解題過程，發現問題和乘法模式的關連。","pre":[],"nx":["N-3-4"]},"N-3-1":{"g":3,"ty":"concept","t2":"procedure","t":"一萬以內的數：含位值積木操作活動。結合點數、位值表徵、位值表。位值單位「千」。位值單位換算。","pre":["N-2-1"],"nx":["N-4-1"]},"N-3-10":{"g":3,"ty":"concept","t2":"procedure","t":"一位小數：認識小數與小數點。結合點數、位值表徵、位值表。位值單位「十分位」。位值單位換算。比較、加減（含直式計算）與解題。","pre":["N-2-10"],"nx":["N-4-7"]},"N-3-15":{"g":3,"ty":"procedure","t2":"","t":"容量：「公升」、「毫升」。實測、量感、估測與計算。單位換算。","pre":["N-2-12"],"nx":["N-5-15"]},"N-3-17":{"g":3,"ty":"concept","t2":"procedure","t":"時間：「日」、「時」、「分」、「秒」。實測、量感、估測與計算。時間單位的換算。認識時間加減問題的類型。","pre":["N-2-13"],"nx":["N-4-13"]},"N-3-4":{"g":3,"ty":"fact","t2":"concept","t":"除法：除法的意義與應用。基於N-2-9之學習，透過幾個一數的解題方法，理解如何用乘法解決除法問題。熟練十十乘法範圍的除法，做為估商的基礎。","pre":["N-2-9"],"nx":[]},"N-3-7":{"g":3,"ty":"procedure","t2":"","t":"解題：兩步驟應用問題（加減與除、連乘）。連乘、加與除、減與除之應用解題。不含併式。","pre":["N-2-8"],"nx":["N-4-3","R-4-1"]},"N-3-8":{"g":3,"ty":"procedure","t2":"","t":"解題：四則估算。具體生活情境。較大位數之估算策略。能用估算檢驗計算結果的合理性。","pre":["N-2-4"],"nx":["N-4-4"]},"N-3-9":{"g":3,"ty":"concept","t2":"procedure","t":"簡單同分母分數：結合操作活動與整數經驗。簡單同分母分數比較、加、減的意義。牽涉之分數與運算結果皆不超過2。以單位分數之點數為基礎，連結整數之比較、加、減。知道「和等於1」的意義。","pre":["N-2-10"],"nx":["N-4-5","N-4-6","N-4-8"]},"N-4-1":{"g":4,"ty":"procedure","t2":"","t":"一億以內的數：位值單位「萬」、「十萬」、「百萬」、「千萬」。建立應用大數時之計算習慣，如「30萬1200」與「21萬300」的加減法。","pre":["N-3-1"],"nx":["N-5-1"]},"N-4-12":{"g":4,"ty":"concept","t2":"","t":"體積與「立方公分」：以具體操作為主。體積認識基於1立方公分之正方體。","pre":["S-3-4"],"nx":["N-5-14","N-5-15","S-5-5"]},"N-4-13":{"g":4,"ty":"procedure","t2":"","t":"解題：日常生活的時間加減問題。跨時、跨午、跨日、24小時制。含時間單位換算。","pre":["N-3-17"],"nx":["N-5-16"]},"N-4-3":{"g":4,"ty":"procedure","t2":"","t":"解題：兩步驟應用問題（乘除，連除）。乘與除、連除之應用解題。","pre":["N-3-7"],"nx":["N-5-2"]},"N-4-4":{"g":4,"ty":"procedure","t2":"","t":"解題：對大數取概數。具體生活情境。四捨五入法、無條件進入、無條件捨去。含運用概數做估算。近似符號「≈」的使用。","pre":["N-3-8"],"nx":["N-5-1","N-5-11"]},"N-4-5":{"g":4,"ty":"fact","t2":"","t":"同分母分數：一般同分母分數教學（包括「真分數」、「假分數」、「帶分數」名詞引入）。假分數和帶分數之變換。同分母分數的比較、加、減與整數倍。","pre":["N-3-9"],"nx":["N-5-4"]},"N-4-6":{"g":4,"ty":"concept","t2":"","t":"等值分數：由操作活動中理解等值分數的意義。簡單異分母分數的比較、加、減的意義。簡單分數與小數的互換。","pre":[],"nx":["N-5-4"]},"N-4-7":{"g":4,"ty":"concept","t2":"procedure","t":"二位小數：位值單位「百分位」。位值單位換算。比較、計算與解題。用直式計算二位小數的加、減與整數倍。","pre":["N-3-10"],"nx":["N-5-1"]},"N-4-9":{"g":4,"ty":"procedure","t2":"","t":"長度：「公里」。生活實例之應用。含其他長度單位的換算與計算。","pre":["N-3-1"],"nx":["N-5-12","N-5-13","N-5-14"]},"N-5-1":{"g":5,"ty":"procedure","t2":"","t":"十進位的位值系統：「兆位」至「千分位」。整合整數與小數。理解基於位值系統可延伸表示更大的數和更小的數。","pre":["N-4-1","N-4-7"],"nx":["N-6-4","N-7-8"]},"N-5-10":{"g":5,"ty":"procedure","t2":"","t":"解題：比率與應用。整數相除的應用。含「百分率」、「折」、「成」。","pre":["N-4-6"],"nx":["N-6-3","N-6-4","N-6-5","N-6-6","N-6-8"]},"N-5-11":{"g":5,"ty":"concept","t2":"","t":"解題：對小數取概數。具體生活情境。四捨五入法。知道商除不盡的處理。理解近似的意義。","pre":["N-4-4"],"nx":["N-6-4","N-6-5"]},"N-5-12":{"g":5,"ty":"procedure","t2":"","t":"面積：「公畝」、「公頃」、「平方公里」。生活實例之應用。含與「平方公尺」的換算與計算。使用概數。","pre":["N-4-9","N-4-4"],"nx":[]},"N-5-13":{"g":5,"ty":"procedure","t2":"","t":"重量：「公噸」。生活實例之應用。含與「公斤」的換算與計算。使用概數。","pre":["N-4-4","N-4-9"],"nx":[]},"N-5-14":{"g":5,"ty":"procedure","t2":"","t":"體積：「立方公尺」。簡單實測、量感、估測與計算。","pre":["N-4-12"],"nx":[]},"N-5-15":{"g":5,"ty":"concept","t2":"principle","t":"解題：容積。容量、容積和體積間的關係。知道液體體積的意義。","pre":["N-3-15","N-4-12","S-4-4"],"nx":[]},"N-5-16":{"g":5,"ty":"procedure","t2":"","t":"解題：時間的乘除問題。在分數和小數學習的範圍內，解決與時間相關的乘除問題。","pre":["N-4-13"],"nx":["N-6-5"]},"N-5-2":{"g":5,"ty":"procedure","t2":"","t":"解題：多步驟應用問題。除「平均」之外，原則上為三步驟解題應用。","pre":["N-4-3"],"nx":["N-6-5"]},"N-5-3":{"g":5,"ty":"concept","t2":"","t":"公因數和公倍數：因數、倍數、公因數、公倍數、最大公因數、最小公倍數的意義。","pre":["N-3-4","N-4-6"],"nx":["N-6-1","N-6-2"]},"N-5-4":{"g":5,"ty":"concept","t2":"procedure","t":"異分母分數：用約分、擴分處理等值分數並做比較。用通分做異分母分數的加減。養成利用約分化簡分數計算習慣。","pre":["N-4-6"],"nx":["N-6-5"]},"N-5-5":{"g":5,"ty":"principle","t2":"procedure","t":"分數的乘法：整數乘以分數、分數乘以分數的意義。知道用約分簡化乘法計算。處理乘積一定比被乘數大的錯誤類型。透過分數計算的公式，知道乘法交換律在分數也成立。","pre":["N-4-5"],"nx":["N-6-5"]},"N-5-6":{"g":5,"ty":"concept","t2":"","t":"整數相除之分數表示：從分裝（測量）和平分的觀點，分別說明整數相除為分數之意義與合理性。","pre":["N-3-4"],"nx":["N-6-3","N-6-5","N-6-6"]},"N-5-7":{"g":5,"ty":"concept","t2":"","t":"分數除以整數：分數除以整數的意義。最後將問題轉化為乘以單位分數。","pre":[],"nx":["N-6-3"]},"N-5-8":{"g":5,"ty":"concept","t2":"procedure","t":"小數的乘法：整數乘以小數、小數乘以小數的意義。乘數為小數的直式計算。教師用位值的概念說明直式計算的合理性。處理乘積一定比被乘數大的錯誤類型。","pre":[],"nx":["N-6-5"]},"N-5-9":{"g":5,"ty":"concept","t2":"procedure","t":"整數、小數除以整數（商為小數）：整數除以整數（商為小數）、小數除以整數的意義。教師用位值的概念說明直式計算的合理性。能用概數協助處理除不盡的情況。熟悉分母為2、4、5、8之真分數所","pre":["N-4-6"],"nx":["N-6-4"]},"N-6-1":{"g":6,"ty":"procedure","t2":"","t":"20以內的質數和質因數分解：小於20的質數與合數。2、3、5的質因數判別法。以短除法做質因數的分解。","pre":["N-5-3"],"nx":["N-7-1","N-7-2","N-7-6"]},"N-6-2":{"g":6,"ty":"procedure","t2":"","t":"最大公因數與最小公倍數：質因數分解法與短除法。兩數互質。運用到分數的約分與通分。","pre":["N-5-3"],"nx":["N-7-2"]},"N-6-3":{"g":6,"ty":"principle","t2":"concept","t":"分數的除法：整數除以分數、分數除以分數的意義。最後理解除以一數等於乘以其倒數之公式。","pre":["N-5-5","N-5-6","N-5-7","N-5-10"],"nx":["N-7-3"]},"N-6-4":{"g":6,"ty":"concept","t2":"procedure","t":"小數的除法：整數除以小數、小數除以小數的意義。直式計算。教師用位值的概念說明直式計算的合理性。處理商一定比被除數小的錯誤類型。","pre":["N-5-7","N-5-9","N-5-10","N-5-11"],"nx":["N-7-4"]},"N-6-5":{"g":6,"ty":"procedure","t2":"","t":"解題：整數、分數、小數的四則應用問題。二到三步驟的應用解題。含使用概數協助解題。","pre":["R-5-1","R-5-2"],"nx":["N-7-4"]},"N-6-6":{"g":6,"ty":"concept","t2":"principle","t":"比與比值：異類量的比與同類量的比之比值的意義。理解相等的比中牽涉到的兩種倍數關係（比例思考的基礎）。解決比的應用問題。","pre":["N-4-3","R-4-2","N-5-10"],"nx":["N-7-9"]},"N-6-7":{"g":6,"ty":"principle","t2":"procedure","t":"解題：速度。比和比值的應用。速度的意義。能做單位換算（大單位到小單位）。含不同時間區段的平均速度。含「距離＝速度×時間」公式。用比例思考協助解題。","pre":["N-5-16"],"nx":["N-7-9"]},"N-6-8":{"g":6,"ty":"concept","t2":"principle","t":"解題：基準量與比較量。比和比值的應用。含交換基準時之關係。","pre":["N-5-10"],"nx":[]},"N-6-9":{"g":6,"ty":"procedure","t2":"principle","t":"解題：由問題中的數量關係，列出恰當的算式解題（同R-6-4）。可包含（1）較複雜的模式（如座位排列模式）；（2）較複雜的計數：乘法原理、加法原理或其混合；（3）較複雜之情境：如年齡","pre":["N-5-2"],"nx":["A-7-2","A-7-4"]},"N-7-1":{"g":7,"ty":"concept","t2":"procedure","t":"100以內的質數：質數和合數的定義；質數的篩法。","pre":["N-6-1"],"nx":[]},"N-7-2":{"g":7,"ty":"procedure","t2":"concept","t":"質因數分解的標準分解式：質因數分解的標準分解式，並能用於求因數及倍數的問題。","pre":["N-6-1","N-6-2"],"nx":[]},"N-7-3":{"g":7,"ty":"procedure","t2":"concept","t":"負數與數的四則混合運算(含分數、小數)：使用「正、負」表徵生活中的量；相反數；數的四則混合運算。","pre":["N-6-3","N-6-4","N-6-5"],"nx":["N-8-1"]},"N-7-4":{"g":7,"ty":"principle","t2":"procedure","t":"數的運算規律：交換律；結合律；分配律；$-(a+b)=-a-b$；$-(a-b)=-a+b$。","pre":["N-6-3","N-6-4","N-6-5"],"nx":["N-8-1"]},"N-7-5":{"g":7,"ty":"concept","t2":"principle","t":"數線：擴充至含負數的數線；比較數的大小；絕對值的意義；以$\\lvert a-b\\rvert$表示數線上兩點$a,b$的距離。","pre":[],"nx":[]},"N-7-6":{"g":7,"ty":"concept","t2":"procedure","t":"指數的意義：指數為非負整數的次方；$a \\neq 0$時$a^{0}=1$；同底數的大小比較；指數的運算。","pre":["N-6-1"],"nx":["N-8-6"]},"N-7-7":{"g":7,"ty":"principle","t2":"procedure","t":"指數律：以數字例表示「同底數的乘法指數律」（$a^{m} \\times a^{n}=a^{m+n}$、$(a^{m})^{n}=a^{mn}$、$(a \\times b)^{n}=","pre":["N-6-1"],"nx":["N-8-6"]},"N-7-8":{"g":7,"ty":"procedure","t2":"concept","t":"科學記號：以科學記號表達正數，此數可以是很大的數（次方為正整數），也可以是很小的數（次方為負整數）。","pre":[],"nx":[]},"N-7-9":{"g":7,"ty":"principle","t2":"procedure","t":"比與比例式：比；比例式；正比；反比；相關之基本運算與應用問題，教學情境應以有意義之比值為例。","pre":["N-6-6"],"nx":["S-8-8"]},"N-8-1":{"g":8,"ty":"concept","t2":"procedure","t":"二次方根：二次方根的意義；根式的化簡及四則運算。","pre":["N-7-6","N-7-7"],"nx":["S-9-6","N-10-1","N-10-3","G-10-2"]},"N-8-2":{"g":8,"ty":"procedure","t2":"concept","t":"二次方根的近似值：二次方根的近似值；二次方根的整數部分；十分逼近法。使用計算機√鍵。","pre":["N-7-6","N-7-7"],"nx":["N-10-1"]},"N-8-3":{"g":8,"ty":"concept","t2":"principle","t":"認識數列：生活中常見的數列及其規律性（包括圖形的規律性）。","pre":["R-6-2","R-6-3"],"nx":["N-10-6"]},"N-8-4":{"g":8,"ty":"principle","t2":"procedure","t":"等差數列：等差數列；給定首項、公差計算等差數列的一般項。","pre":["R-6-3"],"nx":["N-10-6"]},"N-8-5":{"g":8,"ty":"principle","t2":"procedure","t":"等差級數求和：等差級數求和公式；生活中相關的問題。","pre":[],"nx":["N-10-6"]},"N-8-6":{"g":8,"ty":"principle","t2":"procedure","t":"等比數列：等比數列；給定首項、公比計算等比數列的一般項。","pre":["R-6-3"],"nx":["N-10-6"]},"N-9-1":{"g":9,"ty":"principle","t2":"procedure","t":"連比：連比的記錄；連比推理；連比例式；及其基本運算與相關應用問題；涉及複雜數值時使用計算機協助計算。","pre":["N-7-9"],"nx":["G-10-7"]},"R-3-2":{"g":3,"ty":"principle","t2":"","t":"數量模式與推理（I）：以操作活動為主。一維變化模式之觀察與推理，例如數列、一維圖表等。","pre":[],"nx":["R-4-2"]},"R-4-1":{"g":4,"ty":"procedure","t2":"","t":"兩步驟問題併式：併式是代數學習的重要基礎。含四則混合計算的約定（由左往右算、先乘除後加減、括號先算）。學習逐次減項計算。","pre":["N-2-8","N-3-7"],"nx":["R-5-1"]},"R-4-2":{"g":4,"ty":"principle","t2":"procedure","t":"四則計算規律（I）：兩步驟計算規則。加減混合計算、乘除混合計算。在四則混合計算中運用數的運算性質。","pre":["N-2-8","N-3-7"],"nx":["R-5-2"]},"R-4-3":{"g":4,"ty":"principle","t2":"procedure","t":"以文字表示數學公式：理解以文字和運算符號聯合表示的數學公式，並能應用公式。可併入其他教學活動（如S-4-3）。","pre":[],"nx":["N-5-5","N-5-6","S-5-1","S-5-2","R-5-3","R-6-3"]},"R-4-4":{"g":4,"ty":"principle","t2":"","t":"數量模式與推理（II）：以操作活動為主。二維變化模式之觀察與推理，如二維數字圖之推理。奇數與偶數，及其加、減、乘模式。","pre":["R-3-2"],"nx":[]},"R-5-1":{"g":5,"ty":"principle","t2":"procedure","t":"三步驟問題併式：建立將計算步驟併式的習慣，以三步驟為主。介紹「平均」。與分配律連結。","pre":["R-4-1"],"nx":["N-6-5"]},"R-5-2":{"g":5,"ty":"principle","t2":"procedure","t":"四則計算規律（II）：乘除混合計算。「乘法對加法或減法的分配律」。將計算規律應用於簡化混合計算。熟練整數四則混合計算。","pre":["R-4-1","R-4-2"],"nx":["N-6-5","R-6-1"]},"R-5-3":{"g":5,"ty":"principle","t2":"procedure","t":"以符號表示數學公式：國中代數的前置經驗。初步體驗符號之使用，隱含「符號代表數」、「符號與運算符號的結合」的經驗。應併入其他教學活動。","pre":["R-4-3"],"nx":["R-6-3"]},"R-6-1":{"g":6,"ty":"principle","t2":"procedure","t":"數的計算規律：小學最後應認識（1）整數、小數、分數都是數，享有一樣的計算規律。（2）整數乘除計算及規律，因分數運算更容易理解。（3）逐漸體會乘法和除法的計算實為一體。併入其他教學活","pre":["R-4-2","R-5-2","N-5-5","N-5-6","N-5-7"],"nx":["N-7-3","N-7-4"]},"R-6-2":{"g":6,"ty":"principle","t2":"","t":"數量關係：代數與函數的前置經驗。從具體情境或數量模式之活動出發，做觀察、推理、說明。","pre":["R-3-2","R-4-4"],"nx":["A-7-2","A-7-4"]},"R-6-3":{"g":6,"ty":"procedure","t2":"principle","t":"數量關係的表示：代數與函數的前置經驗。將具體情境或模式中的數量關係，學習以文字或符號列出數量關係的關係式。","pre":["R-4-3","R-5-3"],"nx":["A-7-2","A-7-4"]},"R-6-4":{"g":6,"ty":"procedure","t2":"principle","t":"解題：由問題中的數量關係，列出恰當的算式解題（同N-6-9）。可包含（1）較複雜的模式（如座位排列模式）；（2）較複雜的計數：乘法原理、加法原理或其混合；（3）較複雜之情境：如年齡","pre":[],"nx":[]},"S-1-2":{"g":1,"ty":"procedure","t2":"","t":"形體的操作：以操作活動為主。描繪、複製、拼貼、堆疊。","pre":[],"nx":["S-2-1","S-2-2"]},"S-2-1":{"g":2,"ty":"concept","t2":"","t":"物體之幾何特徵：以操作活動為主。進行辨認與描述之活動。藉由實際物體認識簡單幾何形體（包含平面圖形與立體形體），並連結幾何概念（如長、短、大、小等）。","pre":["S-1-2"],"nx":[]},"S-2-2":{"g":2,"ty":"concept","t2":"","t":"簡單幾何形體：以操作活動為主。包含平面圖形與立體形體。辨認與描述平面圖形與立體形體的幾何特徵並做分類。","pre":["S-1-2"],"nx":["S-3-1","S-3-2","S-3-4"]},"S-2-4":{"g":2,"ty":"concept","t2":"procedure","t":"平面圖形的邊長：以操作活動與直尺實測為主。認識特殊幾何圖形的邊長關係。含周長的計算活動。","pre":[],"nx":["S-3-2"]},"S-3-1":{"g":3,"ty":"concept","t2":"","t":"角與角度（同N-3-13）：以具體操作為主。初步認識角和角度。角度的直接比較與間接比較。認識直角。","pre":[],"nx":[]},"S-3-2":{"g":3,"ty":"concept","t2":"","t":"正方形和長方形：以邊與角的特徵來定義正方形和長方形。","pre":["S-2-1","S-2-2","S-2-4"],"nx":["S-4-3","S-4-5","S-4-8"]},"S-3-3":{"g":3,"ty":"procedure","t2":"","t":"圓：「圓心」、「圓周」、「半徑」與「直徑」。能使用圓規畫指定半徑的圓。","pre":[],"nx":["S-5-3"]},"S-3-4":{"g":3,"ty":"procedure","t2":"","t":"幾何形體之操作：以操作活動為主。平面圖形的分割與重組。初步體驗展開圖如何黏合成立體形體。知道不同之展開圖可能黏合成同一形狀之立體形體。","pre":["S-2-1","S-2-2"],"nx":["S-2-1","S-2-2"]},"S-4-1":{"g":4,"ty":"concept","t2":"procedure","t":"角度：「度」（同N-4-10）。量角器的操作。實測、估測與計算。以角的合成認識180度到360度之間的角度。「平角」、「周角」。指定角度作圖。","pre":[],"nx":[]},"S-4-3":{"g":4,"ty":"principle","t2":"","t":"正方形與長方形的面積與周長：理解邊長與周長或面積的關係，並能理解其公式與應用。簡單複合圖形。","pre":["S-3-2"],"nx":[]},"S-4-4":{"g":4,"ty":"concept","t2":"","t":"體積：以具體操作為主。在活動中認識體積的意義與比較。認識1立方公分之正方體，能理解並計數正方體堆疊的體積。","pre":[],"nx":[]},"S-4-5":{"g":4,"ty":"procedure","t2":"","t":"垂直與平行：以具體操作為主。直角是90度。直角常用記號。垂直於一線的兩線相互平行。平行線間距離處處相等。作垂直線；作平行線。","pre":["S-3-1"],"nx":["S-5-1","S-5-2","S-5-4","S-5-6"]},"S-4-6":{"g":4,"ty":"procedure","t2":"","t":"平面圖形的全等：以具體操作為主。形狀大小一樣的兩圖形全等。能用平移、旋轉、翻轉做全等疊合。全等圖形之對應角相等、對應邊相等。","pre":[],"nx":["S-5-1","S-5-2","S-5-4"]},"S-4-7":{"g":4,"ty":"concept","t2":"procedure","t":"三角形：以邊與角的特徵認識特殊三角形並能作圖。如正三角形、等腰三角形、直角三角形、銳角三角形、鈍角三角形。","pre":["S-2-2","S-3-4"],"nx":["S-5-1","S-5-2","S-5-4"]},"S-4-8":{"g":4,"ty":"concept","t2":"procedure","t":"四邊形：以邊與角的特徵（含平行）認識特殊四邊形並能作圖。如正方形、長方形、平行四邊形、菱形、梯形。","pre":["S-3-2","S-3-4"],"nx":["S-5-1","S-5-2","S-5-4"]},"S-5-1":{"g":5,"ty":"principle","t2":"","t":"三角形與四邊形的性質：操作活動與簡單推理。含三角形三內角和為180度。三角形任意兩邊和大於第三邊。平行四邊形的對邊相等、對角相等。","pre":["S-3-4","S-4-6","S-4-7","S-4-8"],"nx":["S-6-1"]},"S-5-2":{"g":5,"ty":"principle","t2":"","t":"三角形與四邊形的面積：操作活動與推理。利用切割重組，建立面積公式，並能應用。","pre":["S-3-4","S-4-3","S-4-5","S-4-7","S-4-8"],"nx":["S-6-4"]},"S-5-3":{"g":5,"ty":"concept","t2":"","t":"扇形：扇形的定義。「圓心角」。扇形可視為圓的一部分。將扇形與分數結合（幾分之幾圓）。能畫出指定扇形。","pre":["S-3-3","N-4-1","S-4-1"],"nx":["S-6-3"]},"S-5-4":{"g":5,"ty":"principle","t2":"procedure","t":"線對稱：線對稱的意義。「對稱軸」、「對稱點」、「對稱邊」、「對稱角」。由操作活動知道特殊平面圖形的線對稱性質。利用線對稱做簡單幾何推理。製作或繪製線對稱圖形。","pre":["S-4-5","S-4-6","S-4-7","S-4-8"],"nx":["S-7-4","S-7-5"]},"S-5-5":{"g":5,"ty":"principle","t2":"procedure","t":"正方體和長方體：計算正方體和長方體的體積與表面積。正方體與長方體的體積公式。","pre":["N-4-12"],"nx":["S-6-4"]},"S-5-6":{"g":5,"ty":"procedure","t2":"principle","t":"空間中面與面的關係：以操作活動為主。生活中面與面平行或垂直的現象。正方體（長方體）中面與面的平行或垂直關係。用正方體（長方體）檢查面與面的平行與垂直。","pre":["S-3-4"],"nx":["S-6-4"]},"S-5-7":{"g":5,"ty":"concept","t2":"","t":"球、柱體與錐體：以操作活動為主。認識球、（直）圓柱、（直）角柱、（直）角錐、（直）圓錐。認識柱體和錐體之構成要素與展開圖。檢查柱體兩底面平行；檢查柱體側面和底面垂直，錐體側面和底面","pre":["S-3-3","S-3-4","S-4-7","S-4-8"],"nx":["S-6-4"]},"S-6-1":{"g":6,"ty":"procedure","t2":"","t":"放大與縮小：比例思考的應用。「幾倍放大圖」、「幾倍縮小圖」。知道縮放時，對應角相等，對應邊成比例。","pre":[],"nx":["S-9-1"]},"S-6-2":{"g":6,"ty":"concept","t2":"","t":"解題：地圖比例尺。地圖比例尺之意義、記號與應用。地圖上兩邊長的比和實際兩邊長的比相等。","pre":[],"nx":[]},"S-6-3":{"g":6,"ty":"principle","t2":"","t":"圓周率、圓周長、圓面積、扇形面積：用分割說明圓面積公式。求扇形弧長與面積。知道以下三個比相等：（1）圓心角：360；（2）扇形弧長：圓周長；（3）扇形面積：圓面積，但應用問題只處理","pre":["S-5-3"],"nx":["S-9-6","S-9-7"]},"S-6-4":{"g":6,"ty":"principle","t2":"","t":"柱體體積與表面積：含角柱和圓柱。利用簡單柱體，理解「柱體體積＝底面積×高」的公式。簡單複合形體體積。","pre":["S-5-7"],"nx":[]},"S-7-1":{"g":7,"ty":"fact","t2":"concept","t":"簡單圖形與幾何符號：點、線、線段、射線、角、三角形與其符號的介紹。＃","pre":["S-6-4"],"nx":[]},"S-7-2":{"g":7,"ty":"concept","t2":"procedure","t":"三視圖：立體圖形的前視圖、上視圖、左（右）視圖。立體圖形限制內嵌於3×3×3的正方體且不得中空。","pre":["S-6-4"],"nx":[]},"S-7-3":{"g":7,"ty":"concept","t2":"principle","t":"垂直：垂直的符號；線段的中垂線；點到直線距離的意義。","pre":["S-5-4"],"nx":["S-8-1","S-8-3","S-8-4"]},"S-7-4":{"g":7,"ty":"principle","t2":"concept","t":"線對稱的性質：對稱線段等長；對稱角相等；對稱點的連線段會被對稱軸垂直平分。","pre":["S-5-4"],"nx":["S-8-1","S-8-3","S-8-4"]},"S-7-5":{"g":7,"ty":"concept","t2":"fact","t":"線對稱的基本圖形：等腰三角形；正方形；菱形；箏形；正多邊形。","pre":[],"nx":["S-8-4","S-8-12"]},"S-8-1":{"g":8,"ty":"concept","t2":"fact","t":"角：角的種類；兩個角的關係（互餘、互補、對頂角、同位角、內錯角、同側內角）；角平分線的意義。","pre":["S-7-1","S-7-3"],"nx":["S-9-1","S-9-2","S-9-4","S-9-5"]},"S-8-10":{"g":8,"ty":"principle","t2":"concept","t":"正方形、長方形、箏形的基本性質：長方形的對角線等長且互相平分；菱形對角線互相垂直平分；箏形的其中一條對角線垂直平分另一條對角線。","pre":["S-7-4","S-7-5"],"nx":["S-9-1","S-9-3"]},"S-8-11":{"g":8,"ty":"principle","t2":"concept","t":"梯形的基本性質：等腰梯形的兩底角相等；等腰梯形為線對稱圖形；梯形兩腰中點的連線段長等於兩底長和的一半，且平行於上下底。","pre":["S-7-4","S-7-5"],"nx":["S-9-1","S-9-3"]},"S-8-12":{"g":8,"ty":"procedure","t2":"principle","t":"尺規作圖與幾何推理：複製已知的線段、圓、角、三角形；能以尺規作出指定的中垂線、角平分線、平行線、垂直線；能寫出幾何推理所依據的幾何性質。＃","pre":["S-7-1","S-7-3","S-7-4","S-7-5"],"nx":["S-9-3"]},"S-8-2":{"g":8,"ty":"principle","t2":"procedure","t":"凸多邊形的內角和：凸多邊形的意義；內角與外角的意義；凸多邊形的內角和公式；正$n$邊形的每個內角度數。","pre":["S-7-1"],"nx":["S-9-1","S-9-2","S-9-3"]},"S-8-3":{"g":8,"ty":"principle","t2":"concept","t":"平行：平行的意義與符號；平行線截角性質；兩平行線間的距離處處相等。","pre":["S-7-1","S-7-3"],"nx":["S-9-3"]},"S-8-4":{"g":8,"ty":"concept","t2":"principle","t":"全等圖形：全等圖形的意義（兩個圖形經過平移、旋轉或翻轉可以完全疊合）；兩個多邊形全等則其對應邊和對應角相等（反之亦然）。","pre":["S-7-1","S-7-4"],"nx":["S-9-1","S-9-2"]},"S-8-5":{"g":8,"ty":"principle","t2":"concept","t":"三角形的全等性質：三角形的全等判定（SAS、SSS、ASA、AAS、RHS）；全等符號（≅）。","pre":["S-7-1","S-7-4"],"nx":["S-9-1","S-9-2"]},"S-8-6":{"g":8,"ty":"principle","t2":"procedure","t":"畢氏定理：畢氏定理（勾股弦定理、商高定理）的意義及其數學史；畢氏定理在生活上的應用；三邊長滿足畢氏定理的三角形必定是直角三角形。","pre":["S-5-1","S-5-2","S-7-1"],"nx":["S-9-5","S-9-12"]},"S-8-7":{"g":8,"ty":"procedure","t2":"principle","t":"平面圖形的面積：正三角形的高與面積公式，及其相關之複合圖形的面積。","pre":["S-7-1","S-7-4"],"nx":["S-9-5","S-9-6"]},"S-8-8":{"g":8,"ty":"principle","t2":"concept","t":"三角形的基本性質：等腰三角形兩底角相等；非等腰三角形大角對大邊，大邊對大角；三角形兩邊和大於第三邊；外角等於其內對角和。","pre":["S-7-1","S-7-4"],"nx":["S-9-2","S-9-4","S-9-5"]},"S-8-9":{"g":8,"ty":"principle","t2":"concept","t":"平行四邊形的基本性質：關於平行四邊形的內角、邊、對角線等的幾何性質。","pre":["S-7-1","S-7-4"],"nx":["S-9-1","S-9-2","S-9-3","S-9-4","S-9-5"]},"S-9-1":{"g":9,"ty":"concept","t2":"principle","t":"相似形：平面圖形縮放的意義；多邊形相似的意義；對應角相等；對應邊長成比例。","pre":["S-6-1","S-8-4","S-8-5","S-8-8"],"nx":["G-10-6"]},"S-9-10":{"g":9,"ty":"principle","t2":"concept","t":"三角形的重心：重心的意義與中線；三角形的三條中線將三角形面積六等份；重心到頂點的距離等於它到對邊中點的兩倍；重心的物理意義。","pre":["S-8-1","S-8-4","S-8-7"],"nx":["S-11A-1"]},"S-9-11":{"g":9,"ty":"principle","t2":"procedure","t":"證明的意義：幾何推理（須說明所依據的幾何性質）；代數推理（須說明所依據的代數性質）。","pre":["S-8-1","S-8-12"],"nx":["N-10-6"]},"S-9-12":{"g":9,"ty":"concept","t2":"principle","t":"空間中的線與平面：長方體與正四面體的示意圖，利用長方體與正四面體作為特例，介紹線與線的平行、垂直與歪斜關係，線與平面的垂直與平行關係。","pre":["S-8-1","S-8-6","S-8-12"],"nx":["G-10-2","G-10-3","G-10-4","G-10-7"]},"S-9-13":{"g":9,"ty":"procedure","t2":"concept","t":"表面積與體積：直角柱、直圓錐、正角錐的展開圖；直角柱、直圓錐、正角錐的表面積；直角柱的體積。","pre":["S-6-4","S-8-6","S-8-7","S-8-10","S-8-11"],"nx":[]},"S-9-2":{"g":9,"ty":"principle","t2":"procedure","t":"三角形的相似性質：三角形的相似判定（AA、SAS、SSS）；對應邊長之比＝對應高之比；對應面積之比＝對應邊長平方之比；利用三角形相似的概念解應用問題；相似符號（~）。","pre":["S-6-1","S-8-4","S-8-5","S-8-8"],"nx":["G-10-6"]},"S-9-3":{"g":9,"ty":"principle","t2":"procedure","t":"平行線截比例線段：連接三角形兩邊中點的線段必平行於第三邊（其長度等於第三邊的一半）；平行線截比例線段性質；利用截線段成比例判定兩直線平行；平行線截比例線段性質的應用。","pre":["S-6-1","N-7-9","S-8-4","S-8-5","S-8-8"],"nx":["G-10-6"]},"S-9-4":{"g":9,"ty":"principle","t2":"concept","t":"相似直角三角形邊長比值的不變性：直角三角形中某一銳角的角度決定邊長比值，該比值為不變量，不因相似直角三角形的大小而改變；三內角為30°,60°,90°其邊長比記錄為「$1:\\sqr","pre":["S-8-6","S-8-8"],"nx":["G-10-6"]},"S-9-5":{"g":9,"ty":"procedure","t2":"principle","t":"圓弧長與扇形面積：以π表示圓周率；弦、圓弧、弓形的意義；圓弧長公式；扇形面積公式。","pre":["S-8-1","S-8-4","S-8-7"],"nx":["G-10-3","N-11A-1"]},"S-9-6":{"g":9,"ty":"principle","t2":"concept","t":"圓的幾何性質：圓心角、圓周角與所對應弧的度數三者之間的關係；圓內接四邊形對角互補；切線段等長。","pre":["S-8-1","S-8-4","S-8-7"],"nx":["G-10-3","N-11A-1"]},"S-9-7":{"g":9,"ty":"concept","t2":"principle","t":"點、直線與圓的關係：點與圓的位置關係（內部、圓上、外部）；直線與圓的位置關係（不相交、相切、交於兩點）；圓心與切點的連線垂直此切線（切線性質）；圓心到弦的垂直線段（弦心距）垂直平分","pre":["S-8-1","S-8-4","S-8-7"],"nx":["G-10-3","N-11A-1"]},"S-9-8":{"g":9,"ty":"principle","t2":"concept","t":"三角形的外心：外心的意義與外接圓；三角形的外心到三角形的三個頂點等距；直角三角形的外心即斜邊的中點。","pre":["S-8-1","S-8-4","S-8-7"],"nx":["G-10-3"]},"S-9-9":{"g":9,"ty":"principle","t2":"procedure","t":"三角形的內心：內心的意義與內切圓；三角形的內心到三角形的三邊等距；三角形的面積＝周長×內切圓半徑÷2；直角三角形的內切圓半徑＝（兩股和－斜邊）÷2。","pre":["S-8-1","S-8-4","S-8-7"],"nx":["G-10-3"]}};
+const RESERVED = ["主打商品","五月月曆","供應商到貨","保養品","停車場格位","停車計時","共享單車","冰淇淋溺水","冷氣溫度","分期付款","加油站集點","加薪簡報","包裝紙裁切","匯率換算","問卷比例","地圖定位","地圖比例尺","基地台","外送","大鵬灣帆船","太陽能板面積","存錢計畫","寶可夢","對折","彈簧伸長","影印放大","影片下載進度","快篩","手搖飲","手機尋找裝置","手機資費","扭蛋","投籃","披薩","抽獎","拋物線軌跡","捷運站","收納箱體積","新建基地台","新聞圖卡","果汁加水","業績長條圖","母親節","母親節月曆","每月電費","池塘","油耗","滿千折百","無人機","玉米田","班級成績分布","班費分攤","等高線","螢幕縮放","計程車跳表","購票開航","超商集點","農地規劃","酒吧","鋪地磚","關東煮","降雨機率","難民帳篷","電視尺寸","電費","食譜份量","體溫量測","高麗菜田"];
+
+const DOMAIN_NAME = {N:"數與量",S:"空間與形狀",G:"坐標幾何",A:"代數",F:"函數",D:"資料與不確定性",R:"關係"};
+
+let state = {
+  step:"mode", genmode:"code", grade:"", domain:"", code:"", topic:"",
+  cards:[], picked:null, scenario:"", setTitle:"", questions:[], vreport:null, mdOut:"",
+  regenIdx:null, regenMode:"edit", depth:{}, cross:{}, auto:false   // regenMode: edit=依建議重出, harder=提高難度
+};
+
+/* ============================================================
+   命題規則（濃縮第一版 — 待以真題 A/B 續調）
+   ============================================================ */
+const PISA_SYSTEM = `你是台灣中小學數學（5–9 年級，108 課綱）PISA 素養命題專家。嚴格遵守：
+1. 一組四題，依序對應 PISA 歷程：形成(Formulate)→運用(Employ)→詮釋(Interpret)→評估(Evaluate)。
+2. 情境屬四種 PISA 脈絡之一：個人／職業／社會／科學；情境真實、貼近台灣生活，數字合理可算。
+3. 形成：把情境轉成數學問題或選出該用的表徵/量；運用：實際計算求值（可多步）。
+4. 詮釋：把數學結果翻譯回情境意義並下判斷——題幹不可要求計算。
+5. 評估：對主張／方案／假設／模型侷限提出批判並說明理由——題幹不可要求計算，需有明確可批判的對象。
+6. 每題標「主要學習內容」1 個 108 課綱代碼；若確實有其他條目被實質評量到，另列 1–2 個「次要學習內容」，沒有就留空陣列。代碼格式如 N-7-9、D-7-2、F-8-1。
+7. 帶餘除法務必分清單位：商的小數或分數部分是「不足一個」的比例，不是餘量。餘量＝總量－個數×每個用量，且與總量同單位。
+8. 題幹或選項中若引述學生的錯誤說法，該說法必須「內部一致地錯」——錯在一個明確步驟、算式與結論彼此相符，不可自相矛盾（例如寫出 2÷3＝2/3 之後又說每杯得 2/6，前後不一致就是壞題）。
+9. 每題須列出「學生可能的錯誤或迷思」1–3 條，具體描述學生會怎麼錯（錯在哪一步、算成什麼），不要泛稱。
+10. 嚴禁超出該年級課綱的數學工具與名詞。國中（7–9 年級）不得出現：迴歸／回歸方程、最小平方法、相關係數、標準差、變異數、常態分布、信賴區間、對數、指數函數、三角函數、向量、矩陣、微積分。描述資料關係只能用趨勢、比例、增減等國中語彙。
+11. Q1–Q2 為 Q3–Q4 鋪墊，四題共用同一情境與同一組數據。用字為繁體中文台灣用語，標點用全形。`;
+
+/* ============================================================
+   PISA 2022 難度層級（依 skill 的 pisa_levels.md，OECD Table I.3.1）
+   ============================================================ */
+const LEVELS = ["1c","1b","1a","2","3","4","5","6"];
+const LEVEL_DESC = {
+  "1c":"單一運算；圖片或極小表格。",
+  "1b":"讀表加簡單計算，需濾掉無關資訊。",
+  "1a":"所有資訊明示；整數運算；依指示做例行程序。",
+  "2":"單一變數；簡單比例；讀兩向表或簡單圖表；字面詮釋。",
+  "3":"多步驟且步驟未全寫明；比例推理、百分比；兩向表的條件判斷。",
+  "4":"兩個變數；整合多種表徵（公式＋圖形）；在無法完整計算時做合理性判斷並建構論證。",
+  "5":"學生自行建模（參數、限制、假設）；最佳化或設計任務；需用未明示的數學知識；挑戰非顯然的主張。",
+  "6":"抽象且需創造性；跨表徵連結；批判整條推理鏈；判斷慣用方法何時失效並提出替代。"
+};
+/* 年級 → 合理範圍與上限（不得超過） */
+const GRADE_BAND = {
+  "5":{range:["1a","2","3"],cap:"3"}, "6":{range:["1a","2","3"],cap:"3"},
+  "7":{range:["2","3"],cap:"4"}, "8":{range:["3","4"],cap:"5"}, "9":{range:["3","4"],cap:"5"}
+};
+function levelCap(){ return (GRADE_BAND[state.grade]||{cap:"5"}).cap; }
+function levelFloor(){ const b=GRADE_BAND[state.grade]||{range:["3"]}; return b.range[0]; }
+function prevLevel(cur){
+  const i=LEVELS.indexOf(cur||"3"), fl=LEVELS.indexOf(levelFloor());
+  if(i<0) return null;
+  return i<=fl ? null : LEVELS[i-1];
+}
+function nextLevel(cur){
+  const i=LEVELS.indexOf(cur||"3");
+  const capI=LEVELS.indexOf(levelCap());
+  if(i<0) return "4";
+  return i>=capI ? null : LEVELS[i+1];
+}
+function defaultLevel(idx){
+  const b=GRADE_BAND[state.grade]||{range:["3","4"]};
+  return idx<=1 ? b.range[0] : (b.range[1]||b.range[0]);
+}
+
+/* ============================================================
+   模型呼叫抽象層
+   ============================================================ */
+/* 預覽額度只存在於 Claude 自家環境；部署到 Netlify 等自架網域時不可用。 */
+function previewAvailable(){
+  const h = location.hostname || "";
+  return /(^|\.)claude\.ai$|(^|\.)claudeusercontent\.com$|(^|\.)anthropic\.com$/.test(h);
+}
+function isPreview(){ return document.getElementById("conn").value==="preview"; }
+function tokenBudget(){ return isPreview() ? 900 : 4000; }
+function stemLimit(){
+  return isPreview()
+    ? "【輸出長度限制，務必遵守】題幹 100 字內；參考答案 1 句；評分規準 1 句；misconceptions 只列 1 條、每條 25 字內。整份 JSON 不得超過 380 字。"
+    : "題幹以情境完整、數據清楚為準（可到 250 字），各欄位寫具體，評分規準分級敘述。";
+}
+
+async function callModel(system, user, maxTokens){
+  const conn = document.getElementById("conn").value;
+
+  // Claude 預覽：使用 Claude 環境的內建額度，免金鑰；只在此環境有效
+  if(conn === "preview"){
+    const r = await fetch("https://api.anthropic.com/v1/messages",{
+      method:"POST", headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({model:"claude-sonnet-4-6", max_tokens:1000, system,
+        messages:[{role:"user",content:user}]})
+    });
+    if(!r.ok) throw new Error("預覽模式回應 "+r.status+"（預覽只在 Claude 環境可用；部署到自己的網站請改用自己的金鑰）");
+    const d = await r.json();
+    return (d.content||[]).map(b=>b.text||"").join("\n").trim();
+  }
+
+  const provider = document.getElementById("provider").value;
+  const key = aiKey();
+  if(!key) throw new Error("尚未設定 API 金鑰，請按右上角「AI 設定」填入");
+  return await callProvider(provider, key, currentModel(), system, user, maxTokens);
+}
+
+/* 從瀏覽器直接呼叫 Anthropic API（金鑰留在使用者的瀏覽器）。 */
+async function callProvider(provider, key, model, system, user, maxTokens){
+  try{
+    const r=await fetch("https://api.anthropic.com/v1/messages",{
+      method:"POST",headers:{"Content-Type":"application/json","x-api-key":key,
+        "anthropic-version":"2023-06-01","anthropic-dangerous-direct-browser-access":"true"},
+      body:JSON.stringify({model,max_tokens:maxTokens,system,messages:[{role:"user",content:user}]})});
+    const d=await r.json().catch(()=>({}));
+    if(!r.ok) throw new Error(apiErr("Claude",r.status,d));
+    return (d.content||[]).map(b=>b.text||"").join("\n").trim();
+  }catch(e){
+    if(e instanceof TypeError)   // fetch 層失敗：網路不通或被瀏覽器擋下
+      throw new Error("無法連線到 Anthropic，請檢查網路連線後再試。");
+    throw e;
+  }
+}
+function apiErr(name,status,d){
+  const msg=d?.error?.message||d?.message||"";
+  if(status===401) return name+"：金鑰無效或已失效（401）";
+  if(status===403) return name+"：金鑰沒有權限（403）"+(msg?"　"+msg:"");
+  if(status===429) return name+"：超過速率或額度上限（429）";
+  if(status===404) return name+"：找不到該模型（404），請用「取得可用模型」確認名稱";
+  return name+" 回應 "+status+(msg?"　"+msg.slice(0,120):"");
+}
+
+/* ---- JSON 解析（含截斷救援） ---- */
+function extractJSON(txt){
+  let s = txt.replace(/```json|```/g,"").trim();
+  const a = s.indexOf("{");
+  if(a>0) s = s.slice(a);
+  const b = s.lastIndexOf("}");
+  if(a>=0 && b>0){ try{ return JSON.parse(s.slice(0,b+1)); }catch(e){} }
+  const sal = salvageObjects(s);
+  if(sal.length) return {questions:sal, cards:sal, _salvaged:true};
+  const rep = repairObject(s);          // 欄位級修復：JSON 斷尾也救得回來
+  if(rep) return Object.assign(rep,{_repaired:true});
+  throw new Error("模型回傳內容無法解析（輸出被截斷），請再試一次。");
+}
+/* 欄位級修復：即使 JSON 被截斷，仍逐欄抽出已完成的內容。
+   適用單一題目物件（stem/answer/rubric/level/codeMain/codesSub/misconceptions/calc）。 */
+function repairObject(s){
+  const grab=(key)=>{
+    const re=new RegExp('"'+key+'"\\s*:\\s*"((?:[^"\\\\]|\\\\.)*)"');
+    const m=s.match(re);
+    if(m) return m[1].replace(/\\"/g,'"').replace(/\\n/g,"\n").replace(/\\\\/g,"\\");
+    // 最後一個欄位常被切在字串中間：抓到結尾為止
+    const re2=new RegExp('"'+key+'"\\s*:\\s*"((?:[^"\\\\]|\\\\.)*)$');
+    const m2=s.match(re2);
+    return m2? m2[1].replace(/\\"/g,'"').replace(/\\n/g,"\n") : "";
+  };
+  const arr=(key)=>{
+    const m=s.match(new RegExp('"'+key+'"\\s*:\\s*\\[([^\\]]*)'));
+    if(!m) return [];
+    return (m[1].match(/"((?:[^"\\]|\\.)*)"/g)||[])
+      .map(x=>x.slice(1,-1).replace(/\\"/g,'"')).filter(Boolean);
+  };
+  const stem=grab("stem");
+  if(!stem) return null;                 // 連題幹都沒有就別硬救
+  const o={stem, answer:grab("answer"), rubric:grab("rubric"),
+           codeMain:grab("codeMain")||grab("code"), level:grab("level"),
+           codesSub:arr("codesSub"), misconceptions:arr("misconceptions")};
+  const km=s.match(/"kcPath"\s*:\s*(\[[^\]]*\])/);
+  if(km){ try{ o.kcPath=JSON.parse(km[1]); }catch(e){} }
+  const cm=s.match(/"calc"\s*:\s*\{[^}]*"expr"\s*:\s*"([^"]*)"[^}]*"expect"\s*:\s*(-?[\d.]+)/);
+  if(cm) o.calc={expr:cm[1], expect:Number(cm[2])};
+  return o;
+}
+function salvageObjects(s){
+  // 用堆疊收集「任何巢狀深度」的完整 {...}：外層被截斷時，
+  // 內層已寫完的卡片/題目仍然救得回來。
+  const out=[], stack=[]; let inStr=false, esc=false;
+  for(let i=0;i<s.length;i++){
+    const c=s[i];
+    if(inStr){ if(esc)esc=false; else if(c==="\\")esc=true; else if(c==='"')inStr=false; continue; }
+    if(c==='"'){inStr=true;continue;}
+    if(c==="{") stack.push(i);
+    else if(c==="}" && stack.length){
+      const st=stack.pop();
+      try{
+        const o=JSON.parse(s.slice(st,i+1));
+        if(o&&(o.stem||o.setting)) out.push({pos:st,obj:o});
+      }catch(e){}
+    }
+  }
+  return out.sort((x,y)=>x.pos-y.pos).map(x=>x.obj);
+}
+
+
+/* ============================================================
+   課綱查詢
+   ============================================================ */
+function domainsFor(g){
+  if(!g) return [];
+  const order=["N","S","G","A","F","D","R"];
+  const set=[...new Set(CURRICULUM.filter(o=>o.g===g).map(o=>o.d))];
+  return order.filter(d=>set.includes(d));
+}
+function itemsFor(g,d){
+  if(!g||!d) return [];
+  return CURRICULUM.filter(o=>o.g===g&&o.d===d)
+    .sort((a,b)=>+a.c.split("-")[2]-+b.c.split("-")[2]);
+}
+function findItem(code){ return CURRICULUM.find(o=>o.c===code); }
+function codeLabel(code){ const it=findItem(code); return it? it.t.split("：")[0] : ""; }
+
+/* ============================================================
+   生成：情境卡
+   ============================================================ */
+async function genCards(){
+  const gm = document.getElementById("genmode").value;
+  const it = findItem(state.code);
+  const codeSpec = it ? `課綱代碼：${it.c}（${it.g} 年級 · ${DOMAIN_NAME[it.d]||it.d}）
+該條目學習內容原文：${it.t}${it.e?`
+該條目官方常見錯誤類型（可作為迷思錨點）：${it.e}`:""}` : ("課綱代碼："+state.code);
+  const seed = gm==="topic" ? ("主題：「"+state.topic+"」")
+             : gm==="both"  ? (codeSpec+"\n主題：「"+state.topic+"」") : codeSpec;
+  const user =
+`依據 ${seed}
+產出四張 PISA 情境卡，四種脈絡各一：個人、職業、社會、科學。
+每張是不同的生活設定，但數學核心一致；各指定一個核心歷程（詮釋 或 評估），
+並鎖定一個具體迷思或操作型定義（能撐起高層次提問的張力）。
+【必須避開的情境載具】以下是已用過或保留的情境，四張卡都不得使用、也不得只換名詞的高度重疊版本：
+${[...RESERVED, ...recentList().slice(-60)].join("、")}
+【長度限制，務必遵守】setting 40 字內、coreQuestion 30 字內、misconception 25 字內，整份 JSON 不超過 450 字。
+只回傳 JSON，勿加說明或 markdown：
+{"cards":[{"context":"個人","setting":"一句話情境設定","coreType":"詮釋或評估","coreQuestion":"最終要學生解讀/評估什麼","misconception":"鎖定的迷思或操作型定義"}]}
+四張，context 依序 個人／職業／社會／科學。`;
+  let cards=[];
+  try{
+    cards = (extractJSON(await callModel(PISA_SYSTEM, user, tokenBudget())).cards||[]);
+  }catch(e){ cards=[]; }
+  if(cards.length<4){
+    // 補齊缺少的脈絡：逐張生成，長度更短，不易被截斷
+    const want=["個人","職業","社會","科學"];
+    const have=new Set(cards.map(c=>c.context));
+    for(const ctx of want){
+      if(have.has(ctx)||cards.length>=4) continue;
+      try{
+        const u=`依據 ${seed}
+只產生「${ctx}」這一張 PISA 情境卡，40 字內的生活設定，核心歷程擇一（詮釋 或 評估），並鎖定一個具體迷思。
+只回傳 JSON：{"context":"${ctx}","setting":"","coreType":"詮釋","coreQuestion":"","misconception":""}`;
+        const one=extractJSON(await callModel(PISA_SYSTEM,u,tokenBudget()));
+        const cd=one.setting?one:(one.cards||[])[0];
+        if(cd&&cd.setting){ cd.context=ctx; cards.push(cd); }
+      }catch(e){}
+    }
+  }
+  if(!cards.length) throw new Error("情境卡生成失敗，請再按一次「生成情境卡」。");
+  const order={"個人":0,"職業":1,"社會":2,"科學":3};
+  return cards.slice(0,4).sort((x,y)=>(order[x.context]??9)-(order[y.context]??9));
+}
+
+/* ============================================================
+   情境描述【共用題幹】—— 依 skill 的 RULE A / RULE D
+   A：只陳述事實，零問句、不放資料來源
+   D：只放 ≥2 題會用到的數據；單題專用數據留在該題；
+      評估題要批判的主張放 Q4，不放情境
+   ============================================================ */
+async function genScenario(card){
+  const it=findItem(state.code);
+  const user=
+`情境卡：脈絡=${card.context}；設定=${card.setting}；核心=${card.coreType}／${card.coreQuestion}${card.misconception?`；鎖定迷思=${card.misconception}`:""}
+${it?`數學落在 ${it.c}：${it.t}`:""}
+
+請寫出這組題目的【情境描述】（四題共用的題幹）。嚴格遵守：
+A. 只陳述事實與規則，${"不得出現任何問句"}、不得有「請問」「試求」等提問語、不得寫資料來源。
+B. 只放「至少兩題都會用到」的關鍵數據與規則；只有單獨一題會用到的數字不要放進來。
+C. 不要把評估題要批判的那個主張或方案寫進情境（那要留在第四題）。
+D. ${isPreview()?"2–3 句，100 字內":"2–4 句，180 字內"}，數字具體可算，繁體中文台灣用語。
+只回傳 JSON：{"title":"8字內的情境標題","scenario":"情境描述本文"}`;
+  const out=await callModel(PISA_SYSTEM,user,tokenBudget());
+  const j=extractJSON(out);
+  const sc=j.scenario||j.stem||"";
+  if(!sc) throw new Error("情境描述生成失敗，請再試一次");
+  return {title:j.title||card.setting||"", scenario:sc};
+}
+
+/* ============================================================
+   生成：單題（可帶重出建議）
+   ============================================================ */
+const PROC_RULE = {
+  0:"把情境轉成數學問題，或選出該用的數學表徵／量。可不必算出答案。",
+  1:"實際計算求值（可多步），並建立後面詮釋／評估要用的那組數據。",
+  2:"把數學結果翻譯回情境意義並下判斷。題幹不可要求計算。【RULE E】題幹絕不可出現第二題算出來的數值，也不可寫「依第二題的結果」；需要那個量時改用不必給出確切值的說法（例如「已知甲方案較省」而非印出金額）。",
+  3:"對主張／方案／假設／模型侷限提出批判並說明理由。題幹不可要求計算，且要有明確可批判的對象。【RULE E】題幹絕不可出現前面題目算出來的數值，也不可寫「依第N題的答案」。"
+};
+async function genOne(card, idx, prev, advice, level){
+  const gm = document.getElementById("genmode").value;
+  const it0 = findItem(state.code);
+  const codeHint = (gm!=="topic" && state.code)
+    ? `主要學習內容須為 ${state.code}（原文：${it0?it0.t:""}）。`
+    : "自行配適當的 108 課綱代碼作為主要學習內容。";
+  const errHint = it0&&it0.e ? `該代碼的官方常見錯誤類型（迷思優先取材於此）：${it0.e}` : "";
+  const sub = state.code ? kcSubgraph(state.code) : "";
+  const kcBlock = sub ? `
+【知識元件子圖，標 KC 路徑時依此據實標註，不可自創型別】
+${sub}
+型別只能是 fact／procedure／concept／principle 其中之一。
+` : "";
+  const scen = state.scenario ? `【四題共用的情境描述】（已呈現給學生，題幹不要重述其中的數據與設定）
+${state.scenario}
+` : "";
+  const ctx = prev.filter(Boolean).length
+    ? "同組其他題（須沿用同一組數據、避免重複）：\n" +
+      prev.map((q,i)=>q&&i!==idx?`第${CN_NUM[i]}題（${PROC[i].name}）：${(q.stem||"").slice(0,90)}`:"").filter(Boolean).join("\n")
+    : "";
+  const oldQ = prev[idx];
+  const oldBlock = oldQ ? `
+【上一版的第${CN_NUM[idx]}題（就是要修掉的版本，新版必須明顯不同）】
+題幹：${oldQ.stem||""}
+參考答案：${oldQ.answer||""}
+` : "";
+  const adviceBlock = advice ? `
+【修改要求 — 這是本次重出的最高優先，必須逐條落實】
+${advice}
+請逐條確認新版已改掉上述問題；若做不到就換一個提問角度，不要交回幾乎相同的題目。
+` : "";
+  const user =
+`情境卡：脈絡=${card.context}；設定=${card.setting}；核心=${card.coreType}／${card.coreQuestion}${card.misconception?`；鎖定迷思=${card.misconception}`:""}
+${scen}${ctx}${oldBlock}
+現在只出「第${CN_NUM[idx]}題 · ${PROC[idx].name}（${PROC[idx].en}）」這一題。
+要求：${PROC_RULE[idx]} ${codeHint} ${errHint}
+${kcBlock}
+另需寫出 kcPath：參考答案裡「實際動用」的知識元件序列，由最關鍵排到最輕。
+第一個必須是本題主碼，且須出現在 codeMain 或 codesSub。
+學生已具備、本題不必鋪墊的先備知識，標 prereq:true（不納入年級判定）。
+寫不出第二個就只寫一個——寧可短而真，不要長而假。
+本題適用 ${state.grade||"?"} 年級：未標先備的 KC 年級不得高於 ${state.grade||"?"}（超綱），也不得低於 ${gradeFloor()}（欠綱，關鍵知識不可停在更低學段）。
+題幹承接上方情境描述即可，不要重複敘述情境已有的數據；只有本題會用到的數字才寫進題幹。${idx===3?"評估題要批判的主張／方案，請寫在本題題幹內。":""}
+${stemLimit()}
+${levelBlock(idx, level)}
+${idx===1?`本題必須可驗算：給出 checks 陣列，為【參考答案中出現的每一個數值結論】各寫一條，不可只驗第一步。
+每條 {label:該數值的意義, expr:純算式（僅限數字與 + - * / ( ) .）, expect:該算式的正確數值}。
+特別注意帶餘除法：商的小數／分數部分不是餘數。餘數必須用原單位算，寫成「總量 - 個數×每個用量」；
+例如 5/6 公斤、每個 3/8 公斤 → 個數 2，餘數須寫 5/6-2*(3/8)（＝1/12），絕不可寫成 2/9。`:""}
+${adviceBlock}
+只回傳一個 JSON 物件，勿加說明或 markdown：
+{"process":"${PROC[idx].name}","codeMain":"${state.code||"X-7-1"}","codesSub":[],"level":"${level||defaultLevel(idx)}","kcPath":[{"code":"${state.code||"X-7-1"}","type":"principle","prereq":false}],"stem":"題幹","answer":"參考答案","rubric":"評分規準（分級敘述）","misconceptions":["學生可能的錯誤或迷思1","2"]${idx===1?',"checks":[{"label":"可做個數","expr":"5/6/(3/8)","expect":2.2222},{"label":"剩餘（原單位）","expr":"5/6-2*(3/8)","expect":0.0833}]':""}}`;
+  let j;
+  try{
+    j = extractJSON(await callModel(PISA_SYSTEM, user, tokenBudget()));
+  }catch(err){
+    // 截斷重試：要求極簡輸出再試一次
+    const terse = user + "\n\n【上次輸出過長被截斷，這次務必極簡】題幹 80 字內，其餘每欄 1 句，misconceptions 只 1 條。";
+    j = extractJSON(await callModel(PISA_SYSTEM, terse, tokenBudget()));
+  }
+  const q = j.stem ? j : (j.questions||[])[0];
+  if(!q||!q.stem) throw new Error(`第${CN_NUM[idx]}題生成失敗，請再試一次`);
+  if(!q.codeMain && q.code) q.codeMain=q.code;
+  if(!Array.isArray(q.codesSub)) q.codesSub = q.codesSub?[q.codesSub]:[];
+  if(!Array.isArray(q.misconceptions)) q.misconceptions = q.misconceptions?[q.misconceptions]:[];
+  if(!q.level) q.level = level||defaultLevel(idx);
+  q.kcPath = normKcPath(q.kcPath||q.kc||q["知識成分"]);
+  if(!Array.isArray(q.checks)) q.checks = q.checks?[q.checks]:[];
+  if(!q.checks.length && q.calc && q.calc.expr!==undefined)
+    q.checks=[{label:"主要計算",expr:q.calc.expr,expect:q.calc.expect}];
+  return q;
+}
+
+/* 依 PISA 層級給命題指示；Q3/Q4 另加深度階梯目標 */
+function levelBlock(idx, level){
+  const L = level || defaultLevel(idx);
+  let s = `目標 PISA 難度：Level ${L} — ${LEVEL_DESC[L]||""}（本年級上限 Level ${levelCap()}，不得超過）`;
+  if(idx>=2) s += `
+深度要求：${PROC[idx].name}題不可停在二元判斷或換句話說。第三題要能導出約束或不變量；第四題要能反推、推廣或建構。`;
+  return s;
+}
+
+/* 數值驗算：只接受純算式，於瀏覽器端實際計算並比對 */
+function safeEval(expr){
+  if(typeof expr!=="string") return null;
+  // 正規化：全形／數學符號 → 半形運算子
+  const s=expr.replace(/[×✕✖]/g,"*").replace(/[÷]/g,"/")
+              .replace(/[−–—－]/g,"-").replace(/[＋]/g,"+")
+              .replace(/[（]/g,"(").replace(/[）]/g,")")
+              .replace(/[，,\s]/g,"");
+  if(!/^[\d+\-*/().]+$/.test(s)) return null;
+  // 自行解析四則運算，不使用 eval/Function：模型產生的字串絕不當程式執行
+  let i=0;
+  const peek=()=>s[i];
+  function parseFactor(){
+    if(peek()==="-"){ i++; const v=parseFactor(); return v===null?null:-v; }
+    if(peek()==="+"){ i++; return parseFactor(); }
+    if(peek()==="("){
+      i++; const v=parseExpr();
+      if(v===null||s[i]!==")") return null;
+      i++; return v;
+    }
+    const m=/^\d+(?:\.\d+)?/.exec(s.slice(i));
+    if(!m) return null;
+    i+=m[0].length;
+    return parseFloat(m[0]);
+  }
+  function parseTerm(){
+    let v=parseFactor();
+    if(v===null) return null;
+    while(peek()==="*"||peek()==="/"){
+      const op=s[i++], r=parseFactor();
+      if(r===null) return null;
+      if(op==="/"&&r===0) return null;
+      v = op==="*" ? v*r : v/r;
+    }
+    return v;
+  }
+  function parseExpr(){
+    let v=parseTerm();
+    if(v===null) return null;
+    while(peek()==="+"||peek()==="-"){
+      const op=s[i++], r=parseTerm();
+      if(r===null) return null;
+      v = op==="+" ? v+r : v-r;
+    }
+    return v;
+  }
+  const v=parseExpr();
+  return (i===s.length && v!==null && isFinite(v)) ? v : null;
+}
+
+
+
+/* 深度階梯稽核：對 Q3/Q4 評 1–4 級，低於目標回報理由 */
+async function auditDepth(q, idx){
+  const user=`以下是 PISA ${PROC[idx].name}題，請依「深度階梯」評級並只回 JSON：
+1=二元判斷或換句話說；2=單一解讀；3=導出約束或不變量；4=反推、推廣或建構。
+題幹：${q.stem}
+參考答案：${q.answer}
+{"level":3,"reason":"一句理由"}`;
+  try{
+    const out=await callModel("你是嚴格的評量審查者，只回 JSON。", user, 300);
+    const j=extractJSON(out);
+    return {lv:+j.level||0, reason:j.reason||""};
+  }catch(e){ return null; }
+}
+
+const OUT_OF_GRADE = {"相關係數":10,"標準差":10,"變異數":12,"對數":10,"指數函數":11,"矩陣":11,"向量":11,"導數":12,"微分":12,"積分":12,"極限":12,"三角函數":11,"正弦":10,"餘弦":10,"正切":10,"複數":12,"排列組合":99,"期望值":10,"常態分布":99,"二次函數":9,"拋物線":12,"四分位":9,"盒狀圖":9,"根式":8,"平方根":99,"相似":9,"畢氏":8,"一元二次方程":8,"迴歸":99,"回歸":99,"迴歸方程":99,"回歸方程":99,"最小平方":99,"信賴區間":99,"顯著性":99,"p值":99,"抽樣分布":99};
+/* 超綱偵測：詞出現年級 > 本題年級即示警；99 表示全 12 年級課綱皆無此學習內容 */
+function outOfGradeHits(text, grade){
+  const g=+grade||9, hits=[];
+  for(const w in OUT_OF_GRADE){
+    if(!text.includes(w)) continue;
+    const gi=OUT_OF_GRADE[w];
+    if(gi>g) hits.push({w, gi});
+  }
+  // 去掉被較長詞包含的短詞（如「迴歸方程」已命中就不重複報「迴歸」）
+  return hits.filter(h=>!hits.some(o=>o!==h&&o.w.length>h.w.length&&o.w.includes(h.w)));
+}
+
+/* ============================================================
+   情境去重 — reserved（永久黑名單，FAIL）／recent（滾動記錄，WARN）
+   recent 存在這台瀏覽器，上限 250，超過則最舊的退場
+   ============================================================ */
+const RECENT_KEY="pisa_recent_settings", RECENT_MAX=250;
+function recentList(){
+  try{ return JSON.parse(localStorage.getItem(RECENT_KEY)||"[]"); }catch(e){ return []; }
+}
+function recentHits(text){
+  const t=String(text||"");
+  return recentList().filter(w=>w&&t.includes(w));
+}
+function recentPush(words){
+  const cur=recentList();
+  words.filter(Boolean).forEach(w=>{
+    const i=cur.indexOf(w); if(i>=0) cur.splice(i,1);
+    cur.push(w);
+  });
+  while(cur.length>RECENT_MAX) cur.shift();
+  try{ localStorage.setItem(RECENT_KEY,JSON.stringify(cur)); }catch(e){}
+}
+/* 從情境標題取可辨識的載具名當記錄單位 */
+function settingKeyword(){
+  const t=String(state.setTitle||"").replace(/[\s　,，。、:：（）()]/g,"");
+  return t.slice(0,8);
+}
+function recentClear(){
+  try{ localStorage.removeItem(RECENT_KEY); }catch(e){}
+}
+
+/* ============================================================
+   v4 接點 A/B/H — 知識元件（KC）層
+   A：每題寫出參考答案實際動用的 KC 路徑
+   B：路徑上未標「先備」的 KC 年級高於適用年級 → 超綱 FAIL
+   H：未標「先備」的 KC 低於學段下限 → 欠綱 FAIL（擋「太淺」）
+   ============================================================ */
+const KC_TYPES = ["fact","procedure","concept","principle"];
+const KC_TYPE_CN = {fact:"事實·聯結",procedure:"程序·技能",concept:"概念·分類",principle:"原理·結構"};
+
+/* 學段下限：國中題的關鍵知識不得停在國小 */
+function gradeFloor(){
+  const g=+state.grade||0;
+  return g>=7 ? 7 : 5;
+}
+/* 標碼前先取一階子圖，讓模型據實標註而非事後貼標 */
+function kcSubgraph(code){
+  const v=KC[code];
+  if(!v) return "";
+  const line=c=>{const x=KC[c]; return x?`${c}（${x.g} 年級・${x.ty||"?"}）${x.t}`:c;};
+  let s=`主碼 ${code}：${v.t}\n  類型：${v.ty||"?"}${v.t2?`（次型 ${v.t2}）`:""}　年級：${v.g}`;
+  if((v.pre||[]).length) s+=`\n  先備：${v.pre.map(line).join("；")}`;
+  if((v.nx||[]).length)  s+=`\n  後續（屬更高年級，不可用於解法）：${v.nx.map(line).join("；")}`;
+  return s;
+}
+/* 解析模型回傳的 KC 路徑，統一成 {code,type,prereq} */
+function normKcPath(raw){
+  const arr=Array.isArray(raw)?raw:(raw?[raw]:[]);
+  return arr.map(x=>{
+    if(typeof x==="string"){
+      const m=x.match(/^\s*([NSGAFDR]-\d{1,2}[甲乙]?-\d+)\s*(?:\(([^)]*)\))?/);
+      if(!m) return null;
+      const inner=(m[2]||"");
+      return {code:m[1], type:(inner.split(/[,，]/)[0]||"").trim(),
+              prereq:/先備/.test(inner)};
+    }
+    if(x&&x.code) return {code:String(x.code).trim(),
+      type:String(x.type||"").trim(), prereq:!!(x.prereq||/先備/.test(String(x.note||"")))};
+    return null;
+  }).filter(Boolean);
+}
+function kcPathText(path){
+  return (path||[]).map(k=>`${k.code}(${k.type||"?"}${k.prereq?",先備":""})`).join(" → ");
+}
+
+/* ============================================================
+   Markdown 組裝
+   ============================================================ */
+function buildMarkdown(qs){
+  const card = state.picked!==null?state.cards[state.picked]:null;
+  let md = `# PISA 數學素養題組\n\n`;
+  if(card){
+    md += `- 情境類別：${card.context}\n- 情境設定：${card.setting}\n`;
+    if(card.misconception) md += `- 鎖定迷思：${card.misconception}\n`;
+  }
+  if(state.grade) md += `- 適用年級：${state.grade} 年級\n`;
+  if(state.scenario) md += `\n## 情境描述\n\n${state.scenario}\n`;
+  md += `\n---\n\n`;
+  qs.forEach((q,i)=>{
+    if(!q) return;
+    md += `## 第${CN_NUM[i]}題　${PROC[i].name}（${PROC[i].en}）　Level ${q.level||""}\n\n`;
+    md += `**主要學習內容**：${q.codeMain||"?"}${codeLabel(q.codeMain)?`（${codeLabel(q.codeMain)}）`:""}\n\n`;
+    if(q.codesSub&&q.codesSub.length)
+      md += `**次要學習內容**：${q.codesSub.map(c=>c+(codeLabel(c)?`（${codeLabel(c)}）`:"")).join("、")}\n\n`;
+    if((q.kcPath||[]).length) md += `**知識成分**：${kcPathText(q.kcPath)}\n\n`;
+    md += `${(q.stem||"").trim()}\n\n`;
+    md += `**參考答案**：${(q.answer||"").trim()}\n\n`;
+    md += `**評分規準**：${(q.rubric||"").trim()}\n\n`;
+    if(q.misconceptions&&q.misconceptions.length){
+      md += `**學生可能的錯誤或迷思**：\n`;
+      q.misconceptions.forEach(x=>{ md += `- ${x}\n`; });
+      md += `\n`;
+    }
+    md += `---\n\n`;
+  });
+  return md;
+}
+
+/* ============================================================
+   驗證器（機械式格式檢查）
+   ============================================================ */
+const CODE_RE = /^[NSGAFDR]-\d{1,2}[甲乙]?-\d+$/;
+const CALC_DEMAND = /(請?計算|算出|求出|求值|試求|共多少|多少元|多少公斤|幾元|幾公斤|幾公分)/;
+function round6(v){ return Math.round(v*1e6)/1e6; }
+function validate(qs){
+  const rows=[]; let fail=0,warn=0;
+  const add=(lv,msg,q)=>{rows.push({lv,msg,q}); if(lv==="FAIL")fail++; if(lv==="WARN")warn++;};
+  if(qs.filter(Boolean).length!==4) add("FAIL",`題數應為 4，實得 ${qs.filter(Boolean).length}`,null);
+  PROC.forEach((p,i)=>{
+    const q=qs[i]; if(!q){ add("FAIL",`缺第${CN_NUM[i]}題（${p.name}）`,i); return; }
+    // 主要代碼
+    if(CODE_RE.test((q.codeMain||"").trim())) add("PASS",`第${CN_NUM[i]}題 主要學習內容 ${q.codeMain} 格式合法`,i);
+    else add("FAIL",`第${CN_NUM[i]}題 主要學習內容「${q.codeMain||"（空）"}」格式不符`,i);
+    // 次要代碼
+    (q.codesSub||[]).forEach(c=>{
+      if(!CODE_RE.test((c||"").trim())) add("WARN",`第${CN_NUM[i]}題 次要學習內容「${c}」格式不符`,i);
+    });
+    if((q.codesSub||[]).length>2) add("WARN",`第${CN_NUM[i]}題 次要學習內容超過 2 個`,i);
+    // 迷思
+    if(!q.misconceptions||!q.misconceptions.length)
+      add("WARN",`第${CN_NUM[i]}題 未列出學生可能的錯誤或迷思`,i);
+    else add("PASS",`第${CN_NUM[i]}題 已列 ${q.misconceptions.length} 條可能錯誤/迷思`,i);
+    // 答案與規準
+    if(!q.answer) add("WARN",`第${CN_NUM[i]}題 參考答案為空`,i);
+    if(!q.rubric) add("WARN",`第${CN_NUM[i]}題 評分規準為空`,i);
+  });
+  // 情境描述：RULE A（只陳述事實）與 RULE D（資訊在地性）
+  if(!state.scenario){
+    add("FAIL","缺【情境描述】（四題共用題幹）",null);
+  }else{
+    const sc=state.scenario;
+    if(/[？?]/.test(sc)||/(請問|試求|請計算|請說明|請判斷)/.test(sc))
+      add("FAIL","情境描述含問句或提問語（RULE A：只陳述事實）",null);
+    else add("PASS","情境描述未含問句（RULE A）",null);
+    if(/(資料來源|出處|引自|改編自)/.test(sc))
+      add("WARN","情境描述出現資料來源，依 RULE A 應移除",null);
+    // RULE D：情境中的每個數字，應被 ≥2 題用到
+    const nums=[...new Set((sc.match(/\d+(?:\.\d+)?/g)||[]))]
+      .filter(n=>n.length<=6);
+    const lone=[];
+    nums.forEach(n=>{
+      const used=qs.filter(q=>q&&(String(q.stem||"")+String(q.answer||"")).includes(n)).length;
+      if(used<2) lone.push(n+"（"+used+" 題用到）");
+    });
+    if(nums.length){
+      if(lone.length) add("WARN",`情境描述有數據未被 ≥2 題使用（RULE D）：${lone.join("、")}`,null);
+      else add("PASS",`情境描述 ${nums.length} 項數據皆被 ≥2 題使用（RULE D）`,null);
+    }
+    // 評估題的主張不應寫在情境
+    const q4=qs[3];
+    if(q4&&q4.stem&&sc.length>0){
+      const claim=/(主張|認為|宣稱|建議|方案|結論)/;
+      if(claim.test(sc)&&!claim.test(q4.stem))
+        add("WARN","可批判的主張疑似寫在情境描述中，依規則應放在第四題",3);
+    }
+  }
+  // RULE E / answer_leak：後題題幹不得出現前題「參考答案」才算得出、且不在情境的數值
+  const numsIn=t=>[...new Set((String(t||"").match(/\d+(?:\.\d+)?/g)||[]))];
+  for(let later=2; later<=3; later++){
+    const lq=qs[later]; if(!lq) continue;
+    const stemNums=numsIn(lq.stem);
+    const scNums=numsIn(state.scenario);
+    for(let earlier=1; earlier<later; earlier++){
+      const eq=qs[earlier]; if(!eq) continue;
+      const ansNums=numsIn(eq.answer).filter(n=>n.length>1||Number(n)>3); // 略過 0-3 等常見小數字
+      const leaked=ansNums.filter(n=>stemNums.includes(n)&&!scNums.includes(n)
+        && !numsIn(eq.stem).includes(n));
+      if(leaked.length)
+        add("WARN",`第${CN_NUM[later]}題 題幹出現第${CN_NUM[earlier]}題的答案數值 ${leaked.join("、")}（RULE E：不得洩漏前題答案）`,later);
+    }
+    if(/(依|根據|依照|依據).{0,4}第[一二三四]題|上一題的(答案|結果)/.test(lq.stem||""))
+      add("FAIL",`第${CN_NUM[later]}題 題幹寫了「依第N題的答案」（RULE E：各題須能獨立作答）`,later);
+  }
+  // ── v4 接點 A/B/H：KC 路徑、超綱、欠綱 ──────────────────
+  const floor=gradeFloor(), tg=+state.grade||0;
+  qs.forEach((q,i)=>{
+    if(!q) return;
+    const path=q.kcPath||[];
+    if(!path.length){ add("WARN",`第${CN_NUM[i]}題 未寫出知識成分（KC）路徑`,i); return; }
+    // 接點 A-1：主 KC 必須出現在該題的評量學習內容
+    const codes=[q.codeMain,...(q.codesSub||[])].filter(Boolean).map(s=>String(s).trim());
+    if(codes.includes(path[0].code))
+      add("PASS",`第${CN_NUM[i]}題 主 KC ${path[0].code} 已列入評量學習內容`,i);
+    else
+      add("FAIL",`第${CN_NUM[i]}題 主 KC「${path[0].code}」未出現在評量學習內容（${codes.join("、")||"空"}）`,i);
+    // 接點 A-2：型別須據實標註
+    path.forEach(k=>{
+      const v=KC[k.code];
+      if(!v){ add("WARN",`第${CN_NUM[i]}題 KC「${k.code}」不在知識元件圖中，無法核對`,i); return; }
+      const okType = k.type && (k.type===v.ty || k.type===v.t2);
+      if(!okType)
+        add("FAIL",`第${CN_NUM[i]}題 KC ${k.code} 型別標為「${k.type||"空"}」，圖中為 ${v.ty}${v.t2?`／${v.t2}`:""}`,i);
+    });
+    // 接點 B：超綱
+    const over=path.filter(k=>!k.prereq&&KC[k.code]&&tg&&KC[k.code].g>tg);
+    if(over.length)
+      add("FAIL",`第${CN_NUM[i]}題 超綱：${over.map(k=>`${k.code}（${KC[k.code].g} 年級）`).join("、")}高於適用的 ${tg} 年級`,i);
+    // 接點 H：欠綱（擋「太淺」）
+    const under=path.filter(k=>!k.prereq&&KC[k.code]&&KC[k.code].g<floor);
+    if(under.length)
+      add("FAIL",`第${CN_NUM[i]}題 欠綱：關鍵知識 ${under.map(k=>`${k.code}（${KC[k.code].g} 年級）`).join("、")}低於學段下限 ${floor}，未評到本學段內容（若確為先備請標 prereq）`,i);
+    if(!over.length&&!under.length&&tg)
+      add("PASS",`第${CN_NUM[i]}題 KC 路徑年級合規（${kcPathText(path)}）`,i);
+  });
+
+  // ── 情境去重：保留詞硬擋、近期情境提醒 ──────────────────
+  {
+    const txt=[state.setTitle,state.scenario].join(" ");
+    const hit=RESERVED.filter(w=>txt.includes(w));
+    if(hit.length) add("FAIL",`情境命中保留詞（skill 既有情境，須另創新情境）：${hit.join("、")}`,null);
+    else add("PASS","情境未命中保留詞",null);
+    const rec=recentHits(txt);
+    if(rec.length) add("WARN",`情境最近用過，建議換新：${rec.join("、")}`,null);
+  }
+
+  // 超綱偵測：題幹＋答案＋規準
+  qs.forEach((q,i)=>{
+    if(!q) return;
+    const txt=[q.stem,q.answer,q.rubric,(q.misconceptions||[]).join("")].join(" ");
+    const hits=outOfGradeHits(txt, state.grade);
+    hits.forEach(h=>{
+      const where = h.gi===99 ? "全 12 年級課綱皆無此學習內容" : `${h.gi} 年級才教`;
+      add("FAIL",`第${CN_NUM[i]}題 超綱用語「${h.w}」（${where}，本題設定 ${state.grade||"?"} 年級）`,i);
+    });
+    if(!hits.length) add("PASS",`第${CN_NUM[i]}題 未偵測到超綱用語`,i);
+  });
+  // 數值驗算（Q2）：逐條檢查答案中的每個數值結論
+  const q2=qs[1];
+  if(q2){
+    const cks=(q2.checks||[]).filter(x=>x&&x.expr!==undefined);
+    if(!cks.length) add("WARN","第二題 未提供可驗算的算式",1);
+    cks.forEach(ck=>{
+      const v=safeEval(ck.expr);
+      const lab=ck.label?`${ck.label}：`:"";
+      if(v===null){ add("WARN",`第二題 驗算式無法計算　${lab}${ck.expr}`,1); return; }
+      const exp=Number(ck.expect);
+      const tol=Math.max(1e-4, Math.abs(exp)*1e-3);
+      if(!isFinite(exp)) add("WARN",`第二題 驗算缺正確值　${lab}${ck.expr}`,1);
+      else if(Math.abs(v-exp)>tol)
+        add("FAIL",`第二題 數值驗算不符　${lab}${ck.expr} 實算 ${round6(v)}，宣稱 ${ck.expect}`,1);
+      else add("PASS",`第二題 驗算通過　${lab}${ck.expr} = ${round6(v)}`,1);
+    });
+    // 餘數單位抽查：答案若同時出現「餘/剩」與商的分數部分，提醒單位可能錯置
+    if(/(餘|剩)/.test(q2.answer||"") && cks.length<2)
+      add("WARN","第二題 答案提到餘數但驗算少於 2 條，請確認餘數是以原單位計算",1);
+  }
+  // 跨域稽核結果
+  [2,3].forEach(i=>{
+    const a=state.cross&&state.cross[i];
+    if(!a) return;
+    const tail=a.rewritten?"（已自動重寫一次）":"";
+    if(a.rewriteFailed) add("WARN",`第${CN_NUM[i]}題 跨域洩題但重寫失敗：${a.reason}`,i);
+    else if(a.leaked) add("FAIL",`第${CN_NUM[i]}題 跨域洩題${tail}：${a.reason}`,i);
+    else add("PASS",`第${CN_NUM[i]}題 跨域稽核通過${tail}${a.mathTool?`，承重數學：${a.mathTool}`:""}`,i);
+  });
+  // 深度階梯稽核結果（若已跑過）
+  [2,3].forEach(i=>{
+    const d=state.depth&&state.depth[i];
+    if(!d) return;
+    const target=i===2?3:4;
+    if(d.lv>=target) add("PASS",`第${CN_NUM[i]}題 深度階梯 ${d.lv} 級（達標）`,i);
+    else add("WARN",`第${CN_NUM[i]}題 深度階梯僅 ${d.lv} 級（目標 ${target}）：${d.reason}`,i);
+  });
+  [2,3].forEach(i=>{
+    const q=qs[i]; if(!q) return;
+    if(CALC_DEMAND.test(q.stem||""))
+      add("WARN",`第${CN_NUM[i]}題（${PROC[i].name}）題幹疑似要求計算，應以解讀／判斷為主`,i);
+    else add("PASS",`第${CN_NUM[i]}題（${PROC[i].name}）題幹未要求計算`,i);
+  });
+  return {rows,fail,warn};
+}
+/* 取某題的問題摘要，供重出時當預設建議 */
+function issuesFor(idx){
+  if(!state.vreport) return "";
+  return state.vreport.rows.filter(r=>r.q===idx&&r.lv!=="PASS").map(r=>"・"+r.msg).join("\n");
+}
+
+/* ============================================================
+   渲染
+   ============================================================ */
+function renderRail(){
+  const rail=document.getElementById("rail");
+  const idx=STEPS.findIndex(s=>s.key===state.step);
+  rail.innerHTML="<h3>流程</h3>"+STEPS.map((s,i)=>{
+    const cls=i<idx?"done":i===idx?"active":"";
+    return `<div class="step ${cls}"><div class="dot">${i<idx?"✓":i+1}</div>
+      <div class="lbl"><b>${s.t}</b><em>${s.s}</em></div></div>`;
+  }).join("");
+}
+function go(step){ state.step=step; render(); }
+function render(){
+  renderRail(); updateConnUI();
+  const m=document.getElementById("main");
+  if(state.step==="mode")     return renderMode(m);
+  if(state.step==="setup")    return renderSetup(m);
+  if(state.step==="cards")    return renderBusy(m,"正在生成四張情境卡…");
+  if(state.step==="pick")     return renderPick(m);
+  if(state.step==="gen")      return renderBusy(m,state._busy||"正在生成題目…");
+  if(state.step==="validate") return renderBusy(m,"正在跑格式驗證…");
+  if(state.step==="result")   return renderResult(m);
+}
+
+function renderCodeDetail(){
+  const it=findItem(state.code);
+  if(!it) return `<p class="hintline">依序選擇後，這裡會顯示該條目的完整學習內容說明。</p>`;
+  return `<div class="detail">
+    <div class="dhead"><span class="dcode">${it.c}</span>
+      <span class="dtag">${it.g} 年級 · ${it.d} ${DOMAIN_NAME[it.d]||""}</span>
+      ${it.p?`<span class="dperf">對應學習表現 ${it.p}</span>`:""}</div>
+    <div class="dtext">${esc(it.t)}</div>
+    ${it.e?`<div class="derr"><b>課程手冊常見錯誤類型</b>　${esc(it.e)}</div>`:""}
+  </div>`;
+}
+
+const MODE_INFO=[
+  {v:"code",  t:"依課綱代碼", d:"從 108 課綱 5–9 年級挑一條學習內容，由該條目的數學生成情境。",
+   tag:"最常用"},
+  {v:"topic", t:"依主題",     d:"自訂一個生活主題（例如「每月電費」），由主題發想情境，課綱代碼自動配適。", tag:""},
+  {v:"both",  t:"代碼＋主題", d:"同時指定課綱條目與主題，情境扣住主題、數學扣住該條目。", tag:""},
+];
+function renderMode(m){
+  m.innerHTML=`
+    <div class="panel">
+      <h2>產生模式</h2>
+      <p class="sub">先決定這一組題目要從什麼出發，接著再設定細節。</p>
+      <div class="modes">${MODE_INFO.map(o=>`
+        <div class="mode ${state.genmode===o.v?"sel":""}" data-v="${o.v}">
+          <div class="mtitle">${o.t}${o.tag?`<span class="mtag">${o.tag}</span>`:""}</div>
+          <div class="mdesc2">${o.d}</div>
+        </div>`).join("")}</div>
+      <div class="btn-row" style="margin-top:18px">
+        <button class="btn primary" id="btnModeNext">下一步</button>
+        <button class="btn solidalt" id="btnModeAuto">自動完成所有步驟</button>
+      </div>
+      <p class="hintline" style="margin-top:10px">＊選擇「自動完成」時，未填的項目會自動隨機補上；已選的年級、領域、條目會被保留。</p>
+      <p class="hintline" id="recentLine"></p>
+    </div>`;
+  renderRecentLine();
+  m.querySelectorAll(".mode").forEach(el=>el.onclick=()=>{
+    state.genmode=el.dataset.v;
+    document.getElementById("genmode").value=state.genmode;
+    renderMode(m);
+  });
+  document.getElementById("btnModeNext").onclick=()=>{
+    document.getElementById("genmode").value=state.genmode; go("setup");
+  };
+  document.getElementById("btnModeAuto").onclick=()=>{
+    document.getElementById("genmode").value=state.genmode; autoAll();
+  };
+}
+
+/* 近期情境紀錄的狀態列與清除 */
+function renderRecentLine(){
+  const el=document.getElementById("recentLine"); if(!el) return;
+  const n=recentList().length;
+  el.innerHTML = n
+    ? `已記錄 ${n} 個近期情境，生成時會避開（上限 250，存在這台瀏覽器）。<button class="linkbtn" id="btnClrRecent">清除紀錄</button>`
+    : `尚無近期情境紀錄；每出一組題會自動記錄情境載具，之後生成時避開重複。`;
+  const b=document.getElementById("btnClrRecent");
+  if(b) b.onclick=()=>{ recentClear(); renderRecentLine(); };
+}
+
+function renderSetup(m){
+  const gm=state.genmode||document.getElementById("genmode").value;
+  document.getElementById("genmode").value=gm;
+  m.innerHTML=`
+    <div class="panel">
+      <h2>設定參數</h2>
+      <p class="sub">依年級 → 知識領域 → 學習內容條目逐層選擇，或直接指定主題。</p>
+      <div ${gm==="topic"?'style="display:none"':""}>
+        <div class="row">
+          <div class="field"><label>1 · 年級</label>
+            <select id="sel-grade"><option value="">請選擇</option>
+              ${["5","6","7","8","9"].map(g=>`<option value="${g}" ${state.grade===g?"selected":""}>${g} 年級</option>`).join("")}
+            </select></div>
+          <div class="field"><label>2 · 知識領域</label>
+            <select id="sel-domain" ${state.grade?"":"disabled"}>
+              <option value="">${state.grade?"請選擇":"先選年級"}</option>
+              ${domainsFor(state.grade).map(d=>`<option value="${d}" ${state.domain===d?"selected":""}>${d} · ${DOMAIN_NAME[d]||d}</option>`).join("")}
+            </select></div>
+        </div>
+        <div class="row"><div class="field" style="flex:1 1 100%">
+          <label>3 · 學習內容條目</label>
+          <select id="sel-code" ${state.domain?"":"disabled"}>
+            <option value="">${state.domain?"請選擇條目":"先選知識領域"}</option>
+            ${itemsFor(state.grade,state.domain).map(o=>`<option value="${o.c}" ${state.code===o.c?"selected":""}>${o.c}　${esc(o.t.split("：")[0].slice(0,26))}</option>`).join("")}
+          </select></div></div>
+        <div id="codeDetail">${renderCodeDetail()}</div>
+      </div>
+      <div class="row"><div class="field" ${gm==="code"?'style="display:none"':""} style="flex:1 1 100%">
+        <label>主題</label>
+        <input id="in-topic" placeholder="例：每月電費、電視尺寸、超商集點" value="${esc(state.topic)}"></div></div>
+      <div class="btn-row">
+        <button class="btn primary" id="btnCards">生成情境卡</button>
+        <button class="btn ghost" id="btnAutoStep">自動完成本步驟</button>
+        <button class="btn ghost" id="btnModeBack">上一步</button>
+      </div>
+      <p class="hintline" style="margin-top:10px">＊選擇「自動完成」時，未填的項目會自動隨機補上；已選的年級、領域、條目會被保留。</p>
+      <div id="setupErr"></div>
+    </div>`;
+  const g=document.getElementById("sel-grade"),d=document.getElementById("sel-domain"),c=document.getElementById("sel-code");
+  if(g) g.onchange=()=>{state.grade=g.value;state.domain="";state.code="";renderSetup(m);};
+  if(d) d.onchange=()=>{state.domain=d.value;state.code="";renderSetup(m);};
+  if(c) c.onchange=()=>{state.code=c.value;document.getElementById("codeDetail").innerHTML=renderCodeDetail();};
+  document.getElementById("btnCards").onclick=onGenCards;
+  document.getElementById("btnAutoStep").onclick=autoStepSetup;
+  document.getElementById("btnModeBack").onclick=()=>go("mode");
+}
+
+function renderBusy(m,msg){
+  m.innerHTML=`<div class="panel">
+    ${state.auto?`<div class="autobar">自動執行中　依現有設定一路完成到結果頁</div>`:""}
+    <div class="status"><div class="spinner"></div>${esc(msg)}</div>
+    <p class="hintline">四題逐題生成，每題一次呼叫。</p></div>`;
+}
+
+function renderPick(m){
+  m.innerHTML=`
+    <div class="panel">
+      <h2>選定情境</h2>
+      <p class="sub">四種 PISA 脈絡各一張。由你選定一張，接著生成該情境的四道題；都不滿意可重新生成四張。</p>
+      <div class="cards">${state.cards.map((c,i)=>`
+        <div class="card ${state.picked===i?"sel":""}" data-i="${i}">
+          <span class="ctx">${esc(c.context||"—")}</span>
+          <div class="setting">${esc(c.setting||"")}</div>
+          <div class="core"><span class="klabel">核心（${esc(c.coreType||"—")}）</span><span class="kcore">${esc(c.coreQuestion||"")}</span></div>
+          ${c.misconception?`<div class="misc"><span class="mlabel">鎖定迷思</span><span class="mtext">${esc(c.misconception)}</span></div>`:""}
+        </div>`).join("")}</div>
+      <div class="btn-row" style="margin-top:18px">
+        <button class="btn primary" id="btnGen" ${state.picked===null?"disabled":""}>生成四題</button>
+        <button class="btn ghost" id="btnReCards">重新生成四張卡</button>
+        <button class="btn ghost" id="btnAutoPick">自動完成本步驟</button>
+        <button class="btn ghost" id="btnBack">重設參數</button>
+      </div>
+      <div id="pickErr"></div>
+    </div>`;
+  m.querySelectorAll(".card").forEach(el=>el.onclick=()=>{state.picked=+el.dataset.i;renderPick(m);});
+  document.getElementById("btnGen").onclick=onGenQuestions;
+  document.getElementById("btnAutoPick").onclick=autoStepPick;
+  document.getElementById("btnReCards").onclick=()=>{ state.picked=null; onGenCards(); };
+  document.getElementById("btnBack").onclick=()=>{state.picked=null;state.cards=[];go("setup");};
+}
+
+function qBlock(q,i){
+  if(!q) return `<div class="q"><div class="qhead"><span class="qnum">第${CN_NUM[i]}題</span>
+    <span class="proc ${PROC[i].cls}">${PROC[i].name}</span></div>
+    <div class="muted">（尚未生成）</div></div>`;
+  const sub=(q.codesSub||[]).filter(Boolean);
+  return `<div class="q">
+    <div class="qhead">
+      <span class="qnum">第${CN_NUM[i]}題</span>
+      <span class="proc ${PROC[i].cls}">${PROC[i].name} · ${PROC[i].en}</span>
+      <button class="mini" data-regen="${i}">重出本題</button>
+      <button class="mini down" data-easier="${i}" ${prevLevel(q.level)?"":"disabled title=\"已達本年級難度下限\""}>降低難度</button>
+      <button class="mini up" data-harder="${i}" ${nextLevel(q.level)?"":"disabled title=\"已達本年級難度上限\""}>提高難度</button>
+    </div>
+    <div class="lvline"><span class="lvtag">Level ${esc(q.level||"3")}</span>
+      <span class="lvdesc">${esc(LEVEL_DESC[q.level]||"")}</span></div>
+    <div class="codes">
+      <span class="cmain">主要　${esc(q.codeMain||"?")}${codeLabel(q.codeMain)?`　${esc(codeLabel(q.codeMain))}`:""}</span>
+      ${sub.length?`<span class="csub">次要　${sub.map(c=>esc(c)+(codeLabel(c)?`（${esc(codeLabel(c))}）`:"")).join("、")}</span>`:""}
+    </div>
+    ${(q.kcPath||[]).length?`<div class="kcline"><span class="kctag">知識成分</span>
+      <span class="kctext">${q.kcPath.map(k=>{
+        const v=KC[k.code], bad=v&&!k.prereq&&((+state.grade&&v.g>+state.grade)||v.g<gradeFloor());
+        return `<b class="${bad?"kcbad":""}">${esc(k.code)}</b><i>(${esc(k.type||"?")}${k.prereq?",先備":""})</i>`;
+      }).join(" → ")}</span></div>`:""}
+    <div class="stem">${esc(q.stem||"").replace(/\n/g,"<br>")}</div>
+    <div class="meta">
+      <div><b>參考答案</b>　${esc(q.answer||"—")}</div>
+      <div><b>評分規準</b>　${esc(q.rubric||"—").replace(/\n/g,"<br>")}</div>
+    </div>
+    ${(q.misconceptions||[]).length?`<div class="misbox">
+      <b>學生可能的錯誤或迷思</b>
+      <ul>${q.misconceptions.map(x=>`<li>${esc(x)}</li>`).join("")}</ul></div>`:""}
+  </div>`;
+}
+
+function renderResult(m){
+  const v=state.vreport;
+  const badge=v.fail?`<span class="tag FAIL">未通過 ${v.fail}</span>`
+    :v.warn?`<span class="tag WARN">提醒 ${v.warn}</span>`:`<span class="tag PASS">全部通過</span>`;
+  const card=state.picked!==null?state.cards[state.picked]:null;
+  m.innerHTML=`
+    <div class="panel">
+      <h2>格式驗證　${badge}</h2>
+      <p class="sub">機械式安全網；認知深度仍須人工審。下方可依驗證結果重出單題或整組。</p>
+      <div class="vreport">${v.rows.map(r=>`
+        <div class="vrow"><span class="tag ${r.lv}">${r.lv}</span><span>${esc(r.msg)}</span></div>`).join("")}</div>
+    </div>
+
+    <div class="panel">
+      <h2>題組結果</h2>
+      <p class="sub">${card?`情境類別：${esc(card.context)}`:""}</p>
+      ${state.scenario?`<div class="scenario">
+        <div class="schead"><span class="sctag">情境描述</span>
+          <span class="sctitle">${esc(state.setTitle||"")}</span>
+          <button class="mini" id="btnReScen">重寫情境</button></div>
+        <div class="sctext">${esc(state.scenario).replace(/\n/g,"<br>")}</div>
+      </div>`:""}
+      <div class="qset">${state.questions.map((q,i)=>qBlock(q,i)).join("")}</div>
+      <div id="regenPanel">${renderRegen()}</div>
+      <div class="btn-row" style="margin-top:14px">
+        <button class="btn primary" id="btnNewSet">再出一題</button>
+        <button class="btn ghost" id="btnWord">下載 Word</button>
+        <button class="btn ghost" id="btnPdf">下載 PDF</button>
+        <button class="btn ghost" id="btnPrintFile">下載列印用檔</button>
+        <span class="muted" id="copyHint"></span>
+      </div>
+      <div class="pdfhint" id="pdfHint"></div>
+      <div id="resErr"></div>
+    </div>`;
+  m.querySelectorAll("[data-easier]").forEach(b=>b.onclick=()=>{
+    const i=+b.dataset.easier;
+    if(!prevLevel(state.questions[i].level)) return;
+    state.regenIdx=i; state.regenMode="easier";
+    document.getElementById("regenPanel").innerHTML=renderRegen();
+    bindRegen(); document.getElementById("adviceBox").focus();
+  });
+  m.querySelectorAll("[data-harder]").forEach(b=>b.onclick=()=>{
+    const i=+b.dataset.harder;
+    if(!nextLevel(state.questions[i].level)) return;
+    state.regenIdx=i; state.regenMode="harder";
+    document.getElementById("regenPanel").innerHTML=renderRegen();
+    bindRegen(); document.getElementById("adviceBox").focus();
+  });
+  m.querySelectorAll("[data-regen]").forEach(b=>b.onclick=()=>{
+    state.regenIdx=+b.dataset.regen; state.regenMode="edit";
+    document.getElementById("regenPanel").innerHTML=renderRegen();
+    bindRegen(); document.getElementById("adviceBox").focus();
+  });
+  const rs=document.getElementById("btnReScen");
+  if(rs) rs.onclick=onRewriteScenario;
+  document.getElementById("btnWord").onclick=exportWord;
+  document.getElementById("btnPdf").onclick=exportPDF;
+  document.getElementById("btnPrintFile").onclick=exportPrintable;
+  document.getElementById("btnNewSet").onclick=()=>{
+    // 回到第一步驟：保留年級／領域／條目／主題，其餘清空
+    state={step:"mode",genmode:state.genmode,grade:state.grade,domain:state.domain,code:state.code,topic:state.topic,
+      cards:[],picked:null,questions:[],vreport:null,mdOut:"",
+      regenIdx:null,regenMode:"edit",depth:{},cross:{},auto:false};
+    render();
+  };
+  bindRegen();
+}
+
+/* ---- 重出面板 ---- */
+function renderRegen(){
+  if(state.regenIdx===null) return "";
+  const harder=state.regenMode==="harder", easier=state.regenMode==="easier";
+  const adj=harder||easier;
+  const cur=adj?state.questions[state.regenIdx].level:null;
+  const nl=harder?nextLevel(cur):(easier?prevLevel(cur):null);
+  const title=adj
+    ? `${harder?"提高":"降低"}難度：第${CN_NUM[state.regenIdx]}題（${PROC[state.regenIdx].name}）　Level ${cur} → ${nl}`
+    : `重出第${CN_NUM[state.regenIdx]}題（${PROC[state.regenIdx].name}）`;
+  const pre=adj ? "" : issuesFor(state.regenIdx);
+  return `<div class="regen${harder?" up":easier?" down":""}">
+    <div class="rhead">${title}</div>
+    ${adj?`<div class="lvbox"><b>Level ${nl}</b>　${esc(LEVEL_DESC[nl]||"")}<br>
+      <span class="muted">本年級（${esc(state.grade||"—")} 年級）合理範圍 Level ${levelFloor()}–${levelCap()}。</span></div>`:""}
+    <label class="rlab">${adj?"額外要求（可留空）":"修改方向／原題目的問題（會一併送給模型參考）"}</label>
+    <textarea id="adviceBox" rows="4" placeholder="例：詮釋題變成在算數字了，請改成只需解讀盒狀圖的分布；情境的數據太大不好算；評估題缺乏可批判的具體主張。">${esc(pre)}</textarea>
+    <div class="rhint">${adj?"將依 PISA 難度層級的命題含意重寫本題，並保持同一情境與數據。":"已自動帶入驗證器指出的問題，可自行增刪。"}</div>
+    <div class="btn-row">
+      <button class="btn primary" id="btnDoRegen">送出重出</button>
+      <button class="btn ghost" id="btnCancelRegen">取消</button>
+    </div>
+  </div>`;
+}
+function bindRegen(){
+  const b=document.getElementById("btnDoRegen");
+  if(!b) return;
+  b.onclick=onRegen;
+  document.getElementById("btnCancelRegen").onclick=()=>{
+    state.regenIdx=null; document.getElementById("regenPanel").innerHTML="";
+  };
+}
+
+/* ============================================================
+   匯出：Word / PDF
+   ============================================================ */
+function exportHTMLBody(){
+  const card=state.picked!==null?state.cards[state.picked]:null;
+  let h=`<h1>PISA 數學素養題組</h1><table class="info">`;
+  if(card){ h+=`<tr><td>情境類別</td><td>${esc(card.context||"")}</td></tr>`;
+            h+=`<tr><td>情境設定</td><td>${esc(card.setting||"")}</td></tr>`;
+            if(card.misconception) h+=`<tr><td>鎖定迷思</td><td>${esc(card.misconception)}</td></tr>`; }
+  if(state.grade) h+=`<tr><td>適用年級</td><td>${esc(state.grade)} 年級</td></tr>`;
+  h+=`</table>`;
+  if(state.scenario) h+=`<h2>情境描述</h2><p class="scen">${esc(state.scenario).replace(/\n/g,"<br>")}</p>`;
+  state.questions.forEach((q,i)=>{
+    if(!q) return;
+    const sub=(q.codesSub||[]).filter(Boolean);
+    h+=`<h2>第${CN_NUM[i]}題　${PROC[i].name}（${PROC[i].en}）　Level ${esc(q.level||"")}</h2>`;
+    h+=`<p class="code">主要學習內容：${esc(q.codeMain||"")}${codeLabel(q.codeMain)?`（${esc(codeLabel(q.codeMain))}）`:""}`;
+    if(sub.length) h+=`<br>次要學習內容：${sub.map(c=>esc(c)+(codeLabel(c)?`（${esc(codeLabel(c))}）`:"")).join("、")}`;
+    h+=`</p>`;
+    if((q.kcPath||[]).length) h+=`<p class="code">知識成分：${esc(kcPathText(q.kcPath))}</p>`;
+    h+=`<p class="stem">${esc(q.stem||"").replace(/\n/g,"<br>")}</p>`;
+    h+=`<p><b>參考答案：</b>${esc(q.answer||"")}</p>`;
+    h+=`<p><b>評分規準：</b>${esc(q.rubric||"").replace(/\n/g,"<br>")}</p>`;
+    if((q.misconceptions||[]).length)
+      h+=`<p><b>學生可能的錯誤或迷思：</b></p><ul>${q.misconceptions.map(x=>`<li>${esc(x)}</li>`).join("")}</ul>`;
+    h+=`<hr>`;
+  });
+  return h;
+}
+const PRINT_CSS=`body{font-family:"Times New Roman","PMingLiU","新細明體",serif;font-size:12pt;line-height:1.7;margin:2cm}
+h1{font-size:16pt;border-bottom:2px solid #333;padding-bottom:6px}
+h2{font-size:13pt;margin-top:20px;background:#f0f0f0;padding:5px 8px}
+table.info{border-collapse:collapse;margin:10px 0}
+table.info td{border:1px solid #999;padding:4px 10px;font-size:10.5pt}
+p.code{font-size:10.5pt;color:#333}
+p.stem{margin:10px 0}
+hr{border:none;border-top:1px dashed #bbb;margin:16px 0}
+ul{margin:4px 0 10px 20px}`;
+
+function exportWord(){
+  const html=`<html xmlns:w="urn:schemas-microsoft-com:office:word"><head><meta charset="utf-8">
+    <title>PISA 題組</title><style>${PRINT_CSS}</style></head><body>${exportHTMLBody()}</body></html>`;
+  const blob=new Blob(["\ufeff"+html],{type:"application/msword"});
+  downloadBlob(blob, fileStem()+".doc");
+}
+function printableHTML(){
+  return `<!DOCTYPE html><html lang="zh-Hant"><head><meta charset="utf-8">
+<title>${fileStem()}</title>
+<style>${PRINT_CSS}@media print{@page{margin:2cm}.noprint{display:none}}
+.noprint{background:#127A6B;color:#fff;padding:10px 14px;border-radius:8px;border:0;
+  font-size:14px;cursor:pointer;margin-bottom:14px;font-family:sans-serif}</style></head>
+<body><button class="noprint" onclick="window.print()">列印／另存為 PDF</button>
+${exportHTMLBody()}
+<script>window.addEventListener("load",function(){setTimeout(function(){try{window.print()}catch(e){}},400)})<\/script>
+</body></html>`;
+}
+
+/* 下載可列印檔：開啟後會自動跳出列印對話框，選「另存為 PDF」即可。
+   任何環境都可用，不受沙箱或彈出視窗阻擋影響。 */
+function exportPrintable(){
+  const blob=new Blob([printableHTML()],{type:"text/html;charset=utf-8"});
+  downloadBlob(blob, fileStem()+"_print.html");
+  const el=document.getElementById("pdfHint");
+  if(el) el.innerHTML='已下載列印用檔案，開啟後會自動跳出列印視窗，目的地選「另存為 PDF」。';
+}
+
+function exportPDF(){
+  const hint=document.getElementById("pdfHint");
+  const old=document.getElementById("printFrame"); if(old) old.remove();
+  let fired=false;
+  try{
+    const f=document.createElement("iframe");
+    f.id="printFrame";
+    f.style.cssText="position:fixed;right:0;bottom:0;width:0;height:0;border:0;visibility:hidden";
+    f.srcdoc=`<html><head><meta charset="utf-8"><title>${fileStem()}</title>
+      <style>${PRINT_CSS}@media print{@page{margin:2cm}}</style></head>
+      <body>${exportHTMLBody()}</body></html>`;
+    document.body.appendChild(f);
+    f.onload=()=>{ setTimeout(()=>{
+      try{ f.contentWindow.focus(); f.contentWindow.print(); fired=true; }catch(e){}
+    },250); };
+  }catch(e){}
+  if(hint) hint.innerHTML='若沒有跳出列印視窗（部分環境會擋住），請點 '+
+    '<button class="linkbtn" id="btnPrintable">下載列印用檔案</button>，開啟後會自動跳出列印，選「另存為 PDF」。';
+  const b=document.getElementById("btnPrintable");
+  if(b) b.onclick=exportPrintable;
+}
+
+
+function fileStem(){
+  // 瀏覽器會丟棄含非 ASCII 字元的下載檔名（中文主題會變成「download」），
+  // 因此檔名只保留安全字元，中文主題退回通用名稱。
+  const raw=String(state.code||state.topic||"").trim();
+  const safe=raw.replace(/[^\w.-]+/g,"_").replace(/^_+|_+$/g,"");
+  return `PISA_${safe||"item"}_${new Date().toISOString().slice(0,10)}`;
+}
+
+function downloadBlob(blob,name){
+  const a=document.createElement("a");
+  a.href=URL.createObjectURL(blob); a.download=name;
+  document.body.appendChild(a); a.click();
+  setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},500);
+}
+
+/* ============================================================
+   自動化：自動補齊未設定的參數，並可一路跑到最後
+   ============================================================ */
+function pick(arr){ return arr[Math.floor(Math.random()*arr.length)]; }
+
+/* 尊重使用者已選的部分，只補沒設定的 */
+function autoFillParams(){
+  const gm=document.getElementById("genmode").value;
+  const tEl=document.getElementById("in-topic");
+  if(tEl) state.topic=tEl.value.trim();
+  if(gm!=="topic"){
+    let pool=CURRICULUM;
+    if(state.grade) pool=pool.filter(o=>o.g===state.grade);
+    if(state.domain) pool=pool.filter(o=>o.d===state.domain);
+    if(!state.code||!pool.some(o=>o.c===state.code)){
+      const it=pick(pool.length?pool:CURRICULUM);
+      state.grade=it.g; state.domain=it.d; state.code=it.c;
+    }
+  }
+  if(gm!=="code"&&!state.topic){
+    // 主題未填：改由代碼驅動，避免憑空編一個主題
+    document.getElementById("genmode").value="code"; state.genmode="code";
+    if(!state.code){
+      const it=pick(CURRICULUM);
+      state.grade=it.g; state.domain=it.d; state.code=it.c;
+    }
+  }
+}
+
+/* 步驟一：補參數並生成情境卡 */
+async function autoStepSetup(){
+  document.getElementById("genmode").value=state.genmode||"code";
+  if(state.step!=="setup") go("setup");
+  autoFillParams();
+  renderSetup(document.getElementById("main"));
+  await onGenCards();
+}
+
+/* 步驟二：自動選一張卡並生成四題 */
+async function autoStepPick(){
+  if(!state.cards.length) return;
+  if(state.picked===null) state.picked=Math.floor(Math.random()*state.cards.length);
+  await onGenQuestions();
+}
+
+/* 全自動：依現有設定一路跑到結果頁 */
+async function autoAll(){
+  state.auto=true;
+  try{
+    await autoStepSetup();
+    if(state.step!=="pick") return;
+    await autoStepPick();
+  } finally { state.auto=false; }
+}
+
+/* ============================================================
+   動作
+   ============================================================ */
+async function onGenCards(){
+  const gm=document.getElementById("genmode").value;
+  const tEl=document.getElementById("in-topic");
+  state.topic=tEl?tEl.value.trim():state.topic;
+  if(gm!=="topic"&&!state.code){ setErr("setupErr","請依序選擇年級、知識領域與學習內容條目"); return; }
+  if(gm!=="code"&&!state.topic){ setErr("setupErr","請填入主題"); return; }
+  if(!isPreview() && !aiGet(AI_K.key)){ setErr("setupErr","尚未設定 API 金鑰，請按右上角「AI 設定」填入，或把「生成方式」切回 Claude 預覽。"); return; }
+  go("cards");
+  try{
+    state.cards=await genCards();
+    if(!state.cards.length) throw new Error("未取得情境卡，請再試一次");
+    state.picked=null; go("pick");
+  }catch(e){ go("setup"); setTimeout(()=>setErr("setupErr",e.message),30); }
+}
+
+async function onGenQuestions(){
+  if(state.picked===null) return;
+  const card=state.cards[state.picked];
+  go("gen");
+  try{
+    state._busy="正在撰寫情境描述（四題共用題幹）…"; render();
+    const sc=await genScenario(card);
+    state.scenario=sc.scenario; state.setTitle=sc.title;
+    const qs=[null,null,null,null];
+    for(let i=0;i<4;i++){
+      state._busy=`正在生成第${CN_NUM[i]}題（${PROC[i].name}）…　${i}/4 完成`; render();
+      qs[i]=await genOne(card,i,qs,"",defaultLevel(i));
+    }
+    state.questions=qs; state.depth={};
+    recentPush([settingKeyword()]);
+    state.cross={};
+    await runCrossAudit();
+    await runDepthAudit();
+    finishSet();
+  }catch(e){ go("pick"); setTimeout(()=>setErr("pickErr",e.message),30); }
+}
+
+/* 只重寫情境描述；題目不動（數據可能因此對不上，會由驗證器指出） */
+async function onRewriteScenario(){
+  const card=state.cards[state.picked];
+  go("gen");
+  try{
+    state._busy="正在重寫情境描述…"; render();
+    const sc=await genScenario(card);
+    state.scenario=sc.scenario; state.setTitle=sc.title;
+    finishSet();
+  }catch(e){ finishSet(); setTimeout(()=>setErr("resErr",e.message),30); }
+}
+
+async function onRegen(){
+  const advice=(document.getElementById("adviceBox")||{}).value||"";
+  const idx=state.regenIdx, harder=state.regenMode==="harder", easier=state.regenMode==="easier";
+  const adj=harder||easier;
+  const card=state.cards[state.picked];
+  state.regenIdx=null;
+  go("gen");
+  try{
+    {
+      const cl=state.questions[idx].level;
+      const tgt=harder?nextLevel(cl):(easier?prevLevel(cl):cl);
+      state._busy=adj
+        ? `${harder?"提高":"降低"}第${CN_NUM[idx]}題難度至 Level ${tgt}…`
+        : `重出第${CN_NUM[idx]}題（${PROC[idx].name}）…`;
+      render();
+      const extra=adj
+        ? `保持同一情境與同一組數據，只把認知需求${harder?"提高":"降低"}到 Level ${tgt}（${LEVEL_DESC[tgt]||""}）。${easier?"減少步驟數與變數個數，數字改得更好算，但仍須保留該歷程的判斷或說理性質，不可退化成純計算。":""}${advice}`
+        : advice;
+      const nq=await genOne(card,idx,state.questions,extra,tgt);
+      state.questions[idx]=nq; delete state.depth[idx]; delete state.cross[idx];
+    }
+    await runCrossAudit();
+    await runDepthAudit();
+    finishSet();
+  }catch(e){ finishSet(); setTimeout(()=>setErr("resErr",e.message),30); }
+}
+
+/* ============================================================
+   v4 Step 2.6.5 — 跨域稽核（Q3/Q4）
+   測試：只懂另一領域、完全不懂本題數學的人，能不能拿滿分？
+   能 → 洩題，數學沒在承重；自動重寫一次後再稽核。
+   原則：跨域「情境」永遠歡迎；跨域「論證」永遠禁止。
+   ============================================================ */
+async function auditCrossDomain(q, idx){
+  const user=`以下是 PISA ${PROC[idx].name}題。請做跨域稽核並只回 JSON。
+判準：「若一個只懂另一領域（政策／心理／倫理／工程／地理）、但完全不懂本題涉及的數學概念的人，能不能拿到滿分？」
+能拿到滿分＝洩題（leaked:true），代表承重的論證不是數學。
+題幹：${q.stem}
+參考答案：${q.answer}
+{"leaked":false,"reason":"一句理由","mathTool":"本題真正承重的數學工具"}`;
+  try{
+    const out=await callModel("你是嚴格的評量審查者，只回 JSON。", user, 300);
+    const j=extractJSON(out);
+    return {leaked:!!j.leaked, reason:j.reason||"", mathTool:j.mathTool||""};
+  }catch(e){ return null; }
+}
+
+/* 對 Q3/Q4 跑跨域稽核；洩題則自動重寫一次並複稽核 */
+async function runCrossAudit(){
+  const card=state.cards[state.picked];
+  for(const i of [2,3]){
+    if(!state.questions[i]) continue;
+    state._busy=`跨域稽核第${CN_NUM[i]}題…`; render();
+    let a=await auditCrossDomain(state.questions[i],i);
+    if(a&&a.leaked){
+      state._busy=`第${CN_NUM[i]}題跨域洩題，重寫中…`; render();
+      const advice=`跨域稽核判定洩題：${a.reason}
+請改寫本題，使跨域內容只是背景，承重的論證必須是數學工具（比例推理／函數行為／幾何性質／分布形狀等）。
+並在評分規準加一條：「回答以跨域知識為主而無數學為關鍵 → 不給分」。`;
+      try{
+        const nq=await genOne(card,i,state.questions,advice,state.questions[i].level);
+        state.questions[i]=nq; delete state.depth[i];
+        state._busy=`複稽核第${CN_NUM[i]}題…`; render();
+        const a2=await auditCrossDomain(nq,i);
+        a = a2 ? Object.assign({},a2,{rewritten:true}) : Object.assign({},a,{rewritten:true});
+      }catch(e){ a=Object.assign({},a,{rewriteFailed:true}); }
+    }
+    if(a) state.cross[i]=a;
+  }
+}
+
+/* 對 Q3/Q4 跑深度階梯稽核（各一次呼叫；失敗不阻斷流程） */
+async function runDepthAudit(){
+  for(const i of [2,3]){
+    if(!state.questions[i]||state.depth[i]) continue;
+    state._busy=`稽核第${CN_NUM[i]}題深度階梯…`; render();
+    const d=await auditDepth(state.questions[i],i);
+    if(d) state.depth[i]=d;
+  }
+}
+
+function finishSet(){
+  go("validate");
+  state.mdOut=buildMarkdown(state.questions);
+  state.vreport=validate(state.questions);
+  setTimeout(()=>go("result"),350);
+}
+
+function setErr(id,msg){ const el=document.getElementById(id); if(el) el.innerHTML=`<div class="err">${esc(msg)}</div>`; }
+function esc(s){ return String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c])); }
+
+/* ============================================================
+   連線 UI
+   ============================================================ */
+function updateConnUI(){
+  const preview=isPreview();
+  const btn=document.getElementById("btnAiSettings");
+  btn.disabled=preview;
+  btn.title=preview?"Claude 預覽使用內建額度，不需要 API 金鑰":"設定你自己的 API 金鑰";
+  const hasKey=!!aiGet(AI_K.key);
+  const prov=document.getElementById("provider").value;
+  const hint=document.getElementById("connHint");
+  if(preview){
+    hint.innerHTML=`<b>Claude 預覽</b>：使用 Claude 內建額度，免金鑰——但<b>只在此 Claude 環境有效</b>，部署到自己的網站不會通；此模式固定走 Claude，題目長度會被壓短。`;
+  }else if(!previewAvailable() && !hasKey){
+    hint.innerHTML=`<b>請先按右側「AI 設定」填入你自己的 API 金鑰</b>，才能開始生成。（此網站為自架版本，Claude 預覽額度僅在 Claude 環境可用，故無法選用。）`;
+  }else if(hasKey){
+    hint.innerHTML=`已設定 <b>${PROVIDER_META[prov]?PROVIDER_META[prov].label:prov}</b> 的 API 金鑰，金鑰只留在這台瀏覽器；可按「AI 設定」更換或清除。`;
+  }else{
+    hint.innerHTML=`<b>請先按右側「AI 設定」填入你自己的 API 金鑰</b>，才能開始生成；用量由你的帳號計費。`;
+  }
+}
+
+["provider","conn"].forEach(id=>document.getElementById(id).addEventListener("change",
+  ()=>{ updateKeyDot(); if(state.step==="setup") render(); else updateConnUI(); }));
+
+document.getElementById("keyToggle").onclick=()=>toggleKey("apikey","keyToggle");
+
+function toggleKey(inputId,btnId){
+  const i=document.getElementById(inputId),b=document.getElementById(btnId);
+  const show=i.type==="password"; i.type=show?"text":"password"; b.textContent=show?"隱藏":"顯示";
+}
+
+/* ============================================================
+   AI 設定（BYOK）：金鑰只留在這台瀏覽器
+   ============================================================ */
+const PROVIDER_META = {
+  anthropic:{label:"Claude（Anthropic）", ph:"sk-ant-…", prefix:"sk-ant-",
+    console:"console.anthropic.com/settings/keys", url:"https://console.anthropic.com/settings/keys",
+    models:[["claude-sonnet-5-5","Claude Sonnet 5.5（建議）"],["claude-opus-5","Claude Opus 5"],
+            ["claude-opus-5-5","Claude Opus 5.5"],["claude-haiku-5-5","Claude Haiku 5.5"]]}
+};
+const AI_K={prov:"pisa_ai_provider", key:"pisa_ai_key", model:"pisa_ai_model", rem:"pisa_ai_remember"};
+
+/* 儲存層：勾「記住」→ localStorage，否則 sessionStorage；兩者都不可用時退回記憶體 */
+const memStore={};
+function store(remember){
+  try{ const s=remember?localStorage:sessionStorage; s.setItem("__t","1"); s.removeItem("__t"); return s; }
+  catch(e){ return null; }
+}
+function aiSet(k,v,remember){
+  const s=store(remember);
+  if(s){ try{ s.setItem(k,v); }catch(e){ memStore[k]=v; } } else memStore[k]=v;
+}
+function aiGet(k){
+  try{ const v=localStorage.getItem(k); if(v!=null) return v; }catch(e){}
+  try{ const v=sessionStorage.getItem(k); if(v!=null) return v; }catch(e){}
+  return memStore[k]!=null?memStore[k]:"";
+}
+function aiDel(k){
+  try{ localStorage.removeItem(k); }catch(e){}
+  try{ sessionStorage.removeItem(k); }catch(e){}
+  delete memStore[k];
+}
+function aiKey(){ return (document.getElementById("apikey").value||aiGet(AI_K.key)||"").trim(); }
+function aiProvider(){ return document.getElementById("provider").value; }
+function currentModel(){
+  const sel=document.getElementById("modelSel");
+  if(sel&&sel.value) return sel.value;
+  const saved=aiGet(AI_K.model);
+  if(saved) return saved;
+  return (PROVIDER_META[aiProvider()]||PROVIDER_META.anthropic).models[0][0];
+}
+
+function fillModels(prov, list){
+  const sel=document.getElementById("modelSel");
+  const want=aiGet(AI_K.model);
+  const opts=list||PROVIDER_META[prov].models;
+  sel.innerHTML=opts.map(([v,t])=>`<option value="${esc(v)}">${esc(t||v)}</option>`).join("");
+  if(want&&opts.some(o=>o[0]===want)) sel.value=want;
+}
+function updateKeyHint(){
+  const prov=document.querySelector('input[name="aiprov"]:checked').value;
+  const m=PROVIDER_META[prov];
+  const inp=document.getElementById("apikey");
+  inp.placeholder=m.ph;
+  const has=inp.value.trim();
+  const warn = has && m.prefix && !has.startsWith(m.prefix)
+    ? `　<b>注意：${m.label} 的金鑰通常以 ${m.prefix} 開頭，請確認貼對服務。</b>` : "";
+  document.getElementById("keyHint").innerHTML =
+    (has?`已輸入 ${has.length} 字元。`:"還沒有輸入。")+
+    `申請金鑰：<a href="${m.url}" target="_blank" rel="noopener">${m.console}</a>`+
+    `（金鑰通常以 ${m.prefix} 開頭）`+warn;
+}
+function updateKeyDot(){
+  const dot=document.getElementById("keyDot");
+  const lit = aiGet(AI_K.key) && !isPreview();
+  dot.className="keydot"+(lit?" on":"");
+  document.getElementById("btnAiSettings").title =
+    aiGet(AI_K.key)?`已設定 ${PROVIDER_META[aiProvider()].label} 金鑰`:"尚未設定 API 金鑰";
+}
+function setAiStatus(msg,cls){
+  const el=document.getElementById("aiStatus");
+  el.className="mstatus"+(cls?" "+cls:""); el.innerHTML=msg||"";
+}
+
+function openAiModal(){
+  if(isPreview()) return;          // 預覽模式不需金鑰，按鈕為停用狀態
+  const prov=aiGet(AI_K.prov)||aiProvider()||"anthropic";
+  document.querySelectorAll('input[name="aiprov"]').forEach(r=>r.checked=(r.value===prov));
+  document.getElementById("apikey").value=aiGet(AI_K.key)||"";
+  document.getElementById("apikey").type="password";
+  document.getElementById("keyToggle").textContent="顯示";
+  document.getElementById("rememberKey").checked=(aiGet(AI_K.rem)||"1")==="1";
+  fillModels(prov); updateKeyHint(); setAiStatus("");
+  document.getElementById("aiOverlay").classList.add("show");
+  setTimeout(()=>document.getElementById("apikey").focus(),60);
+}
+function closeAiModal(){ document.getElementById("aiOverlay").classList.remove("show"); }
+
+async function fetchModels(){
+  const key=document.getElementById("apikey").value.trim();
+  if(!key){ setAiStatus("請先填入 API 金鑰，才能查詢可用模型。","bad"); return; }
+  setAiStatus("查詢中…");
+  try{
+    const r=await fetch("https://api.anthropic.com/v1/models?limit=50",{headers:{
+      "x-api-key":key,"anthropic-version":"2023-06-01",
+      "anthropic-dangerous-direct-browser-access":"true"}});
+    const d=await r.json().catch(()=>({}));
+    if(!r.ok) throw new Error(apiErr("Claude",r.status,d));
+    const names=(d.data||[]).map(m=>[m.id,m.display_name||m.id]);
+    if(!names.length) throw new Error("查到的清單是空的");
+    names.sort((a,b)=>a[0].localeCompare(b[0]));
+    fillModels("anthropic",names);
+    setAiStatus(`已取得 ${names.length} 個可用模型。`,"ok");
+  }catch(e){
+    const msg = e instanceof TypeError ? "無法連線到 Anthropic，下方清單仍可手動選用。" : e.message;
+    setAiStatus("取得模型失敗："+esc(msg),"bad");
+  }
+}
+
+async function testConn(){
+  const prov=document.querySelector('input[name="aiprov"]:checked').value;
+  const key=document.getElementById("apikey").value.trim();
+  if(!key){ setAiStatus("請先填入 API 金鑰。","bad"); return; }
+  const model=document.getElementById("modelSel").value;
+  setAiStatus("測試中…");
+  try{
+    const t=await callProvider(prov,key,model,"你是測試用助理，只回傳要求的字。","請只回覆兩個字：成功",16);
+    setAiStatus(`連線成功（${PROVIDER_META[prov].label} · ${esc(model)}）：${esc((t||"").slice(0,20))}`,"ok");
+  }catch(e){ setAiStatus("連線失敗："+esc(e.message),"bad"); }
+}
+
+function saveAiSettings(){
+  const prov=document.querySelector('input[name="aiprov"]:checked').value;
+  const key=document.getElementById("apikey").value.trim();
+  const remember=document.getElementById("rememberKey").checked;
+  const model=document.getElementById("modelSel").value;
+  if(!key){ setAiStatus("請先填入 API 金鑰，或按「取消」離開。","bad"); return; }
+  // 換儲存位置前先清掉舊的，避免兩處殘留
+  aiDel(AI_K.key); aiDel(AI_K.prov); aiDel(AI_K.model); aiDel(AI_K.rem);
+  aiSet(AI_K.key,key,remember); aiSet(AI_K.prov,prov,remember);
+  aiSet(AI_K.model,model,remember); aiSet(AI_K.rem,remember?"1":"0",remember);
+  document.getElementById("conn").value="byok";        // 存了金鑰即切到 BYOK
+  updateKeyDot(); updateConnUI(); closeAiModal();
+  if(state.step==="setup") render();
+}
+function clearAiKey(){
+  Object.values(AI_K).forEach(aiDel);
+  document.getElementById("apikey").value="";
+  updateKeyHint(); updateKeyDot();
+  setAiStatus("已清除這個瀏覽器中儲存的金鑰。","ok");
+}
+
+/* ---- 綁定 ---- */
+document.getElementById("btnAiSettings").onclick=openAiModal;
+document.getElementById("aiClose").onclick=closeAiModal;
+document.getElementById("aiCancel").onclick=closeAiModal;
+document.getElementById("aiSave").onclick=saveAiSettings;
+document.getElementById("btnClearKey").onclick=clearAiKey;
+document.getElementById("btnTestConn").onclick=testConn;
+document.getElementById("btnFetchModels").onclick=fetchModels;
+document.getElementById("apikey").addEventListener("input",updateKeyHint);
+document.querySelectorAll('input[name="aiprov"]').forEach(r=>r.addEventListener("change",()=>{
+  const p=document.querySelector('input[name="aiprov"]:checked').value;
+  fillModels(p); updateKeyHint(); setAiStatus("");
+}));
+document.getElementById("aiOverlay").addEventListener("click",e=>{
+  if(e.target.id==="aiOverlay") closeAiModal();
+});
+document.addEventListener("keydown",e=>{
+  if(e.key==="Escape"&&document.getElementById("aiOverlay").classList.contains("show")) closeAiModal();
+});
+document.getElementById("provider").addEventListener("change",()=>{
+  fillModels(document.getElementById("provider").value); updateKeyDot();
+});
+
+/* 啟動：依執行環境決定可用的生成方式 */
+(function initEnv(){
+  if(previewAvailable()) return;
+  const sel=document.getElementById("conn");
+  const opt=sel.querySelector('option[value="preview"]');
+  if(opt){ opt.disabled=true; opt.textContent="Claude 預覽（僅限 Claude 環境）"; }
+  sel.value="byok";
+  const fld=sel.closest(".field");       // 只剩一個可用選項，整欄隱藏
+  if(fld) fld.style.display="none";
+})();
+
+/* 啟動：沒有金鑰就直接開啟設定，讓使用前一定先輸入 */
+function promptKeyIfMissing(){
+  if(isPreview()) return;
+  if(aiGet(AI_K.key)) return;
+  openAiModal();
+  setAiStatus("請先填入 Anthropic API 金鑰才能開始使用。");
+}
+
+/* 啟動：回填已儲存的設定 */
+(function initAi(){
+  const prov=aiGet(AI_K.prov);
+  if(prov){ document.getElementById("provider").value=prov; }
+  fillModels(prov||aiProvider());
+  const k=aiGet(AI_K.key);
+  if(k){ document.getElementById("apikey").value=k; document.getElementById("conn").value="byok"; }
+  if(!previewAvailable()) document.getElementById("conn").value="byok";
+  updateKeyDot();
+})();
+
+render();
+promptKeyIfMissing();
+</script>
+</body>
+</html>

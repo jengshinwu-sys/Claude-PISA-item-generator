@@ -1,0 +1,18 @@
+# 本機與編輯器
+.DS_Store
+Thumbs.db
+*.swp
+.vscode/
+.idea/
+
+# Netlify
+.netlify/
+
+# 打包產物
+*.zip
+
+# 絕不入庫：API 金鑰只存在使用者自己的瀏覽器
+.env
+.env.*
+*.key
+secrets.*

@@ -1,0 +1,22 @@
+# PISA 命題工作台 — Netlify 設定
+# 純靜態網站：沒有建置流程，直接發佈這個資料夾。
+
+[build]
+  publish = "."
+
+# ── 安全標頭 ────────────────────────────────────────────────
+# 這個頁面會處理使用者的 Anthropic API 金鑰，所以限制它只能連到
+# api.anthropic.com，金鑰無法被送往任何其他網域。
+[[headers]]
+  for = "/*"
+  [headers.values]
+    Content-Security-Policy = "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; connect-src 'self' https://api.anthropic.com; img-src 'self' data:; frame-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'"
+    X-Content-Type-Options = "nosniff"
+    X-Frame-Options = "SAMEORIGIN"
+    Referrer-Policy = "no-referrer"
+    Permissions-Policy = "camera=(), microphone=(), geolocation=(), interest-cohort=()"
+
+[[headers]]
+  for = "/index.html"
+  [headers.values]
+    Cache-Control = "public, max-age=0, must-revalidate"
